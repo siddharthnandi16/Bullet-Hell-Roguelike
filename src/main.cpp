@@ -1,7 +1,12 @@
 // main.cpp
 #include "raylib.h"
+#include "data/content_database.h"
+#include "gameplay/player.h"
+#include "platform/input.h"
+#include "render/player_render.h"
+#include "render/layout.h"
 
-enum class Screen { Title, Playing };
+enum class Screen { Title, Playing, Shop, Paused, Map_Screen };
 
 // Button is laid out in screen space, centered on the window.
 Rectangle StartButtonRect(int winW, int winH) {
@@ -28,42 +33,6 @@ void DrawTitle(int winW, int winH, Rectangle button, bool hovered) {
              (int)(button.y + (button.height - labelSize) / 2),
              labelSize, WHITE);
 }
-// Logic dimensions (Touhou playfield, 6:7). One unit = one original Touhou pixel.
-constexpr float kPlayW = 384.0f;
-constexpr float kPlayH = 448.0f;
-
-// Window and HUD sizes in screen pixels.
-constexpr int kWindowH = 721;
-constexpr int kHudW    = 240;   // reserved space on the right for the HUD
-constexpr int kWindowW = 618 + kHudW; // initial width; playfield is 540 px tall-scaled
-
-struct Layout {
-    float scale;     // screen pixels per logic unit
-    Rectangle play;  // playfield rectangle on screen
-    Rectangle hud;   // HUD rectangle on screen
-};
-
-// Compute the largest scale that fits the playfield height and leaves kHudW on the right.
-Layout ComputeLayout(int winW, int winH) {
-    float scaleByH = winH / kPlayH;
-    float scaleByW = (winW - kHudW) / kPlayW;
-    float scale = (scaleByH < scaleByW) ? scaleByH : scaleByW;
-    if (scale < 1.0f) scale = 1.0f;
-
-    float playW = kPlayW * scale;
-    float playH = kPlayH * scale;
-
-    Layout l;
-    l.scale = scale;
-    l.play = { 0.0f, 0.0f, playW, playH };
-    l.hud  = { playW, 0.0f, (float)winW - playW, (float)winH };
-    return l;
-}
-
-// Convert a logic-unit position to screen pixels.
-Vector2 ToScreen(const Layout& l, float x, float y) {
-    return { l.play.x + x * l.scale, l.play.y + y * l.scale };
-}
 
 void DrawPlayfieldFrame(const Layout& l) {
     DrawRectangleRec(l.play, { 0, 0, 0, 255 });          // playfield background
@@ -75,6 +44,7 @@ void DrawHudFrame(const Layout& l) {
     DrawLine((int)l.hud.x, 0, (int)l.hud.x, (int)l.hud.height,
              { 80, 200, 255, 255 });                         // separator
 }
+
 //Main gameloop, define all functions above it
 int main() {
     InitWindow(858, 721, "Bullet-Hell Roguelike");
@@ -82,21 +52,29 @@ int main() {
     SetTargetFPS(60);
 
     Screen screen = Screen::Title;
-
+    //Initialise data and player object
+  ContentDatabase db = load_content_database("Data");
+  Player player(db.ships.at("fighter_jet"), db.tuning.max_lives);
+  //Main gameloop
     while (!WindowShouldClose()) {
         int winW = GetScreenWidth();
         int winH = GetScreenHeight();
         Rectangle button = StartButtonRect(winW, winH);
         bool hovered = CheckCollisionPointRec(GetMousePosition(), button);
 
-        // Title input: Enter or click starts the game.
+        // Title screen function calls go here
         if (screen == Screen::Title) {
             bool clicked = hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
             if (IsKeyPressed(KEY_ENTER) || clicked) {
                 screen = Screen::Playing;
             }
         }
-
+    //Game logic function calls go here
+    
+        Direction dir = read_direction();
+        player.move(dir.dx, dir.dy, std::min(GetFrameTime(), 0.05f), 0, kPlayW,0,kPlayH);
+        player.compute_current_speed(dir.moving_diagonally, dir.slow_mode);
+    //Drawing function calls go here
         BeginDrawing();
         if (screen == Screen::Title) {
             DrawTitle(winW, winH, button, hovered);
@@ -105,6 +83,7 @@ int main() {
             ClearBackground(BLACK);
             DrawPlayfieldFrame(l);
             DrawHudFrame(l);
+            draw_player(player, l);
         }
         EndDrawing();
     }

@@ -7,5 +7,6 @@
   "multiplier_max": 1.0,
   "shop_size": 8,
   "max_bullets": 4096,
-  "speed_floor_ratio": 2.0
+  "speed_floor_ratio": 2.0,
+  "max_lives": 8
 }

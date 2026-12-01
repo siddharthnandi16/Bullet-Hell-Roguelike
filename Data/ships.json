@@ -2,9 +2,9 @@
   "ships": [
     {
       "id": "fighter_jet",
-      "width": 3,
-      "height": 1,
-      "speed": 1.5,
+      "width": 5,
+      "height": 5,
+      "speed": 80,
       "starting_bombs": 3,
       "bomb_type": "screen_clear",
       "starting_weapon": "basic_blaster",
@@ -13,8 +13,8 @@
     {
       "id": "flying_fortress",
       "width": 5,
-      "height": 3,
-      "speed": 0.8,
+      "height": 5,
+      "speed": 80,
       "starting_bombs": 3,
       "bomb_type": "heavy_blast",
       "starting_weapon": "basic_blaster",

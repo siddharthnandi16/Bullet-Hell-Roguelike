@@ -56,7 +56,8 @@ std::vector<std::string> parse_glyph(const JsonNode& g, int width, int height) {
 
 TuningDef parse_tuning(const JsonNode& n) {
     n.require_only({"continues", "bombs_start", "bombs_max", "lives_penalty",
-                    "multiplier_min", "multiplier_max", "shop_size", "max_bullets", "speed_floor_ratio"});
+                    "multiplier_min", "multiplier_max", "shop_size", 
+                    "max_bullets", "speed_floor_ratio", "max_lives"});
     TuningDef t;
     t.continues = n.get_int("continues");
     t.bombs_start = n.get_int("bombs_start");
@@ -66,7 +67,8 @@ TuningDef parse_tuning(const JsonNode& n) {
     t.multiplier_max = n.get_number("multiplier_max");
     t.shop_size = n.get_int("shop_size");
     t.max_bullets = n.get_int("max_bullets");
-        t.speed_floor_ratio = n.get_number("speed_floor_ratio");
+    t.speed_floor_ratio = n.get_number("speed_floor_ratio");
+    t.max_lives = n.get_int("max_lives");
 
     ensure(t.continues >= 0, n.child("continues"), "must be 0 or more");
     ensure(t.bombs_start >= 0 && t.bombs_start <= t.bombs_max, n,

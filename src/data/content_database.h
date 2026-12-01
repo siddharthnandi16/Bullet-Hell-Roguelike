@@ -15,6 +15,7 @@ struct TuningDef {
     int shop_size = 0;
     int max_bullets = 0;
     double speed_floor_ratio = 0.0;
+    int max_lives =8;
 };
 
 struct Rgba {
