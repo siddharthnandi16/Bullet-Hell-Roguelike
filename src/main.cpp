@@ -73,7 +73,7 @@ int main() {
     
         Direction dir = read_direction();
         player.move(dir.dx, dir.dy, std::min(GetFrameTime(), 0.05f), 0, kPlayW,0,kPlayH);
-        player.compute_current_speed(player, dir.moving_diagonally);
+        player.compute_current_speed(dir.moving_diagonally, dir.slow_mode);
     //Drawing function calls go here
         BeginDrawing();
         if (screen == Screen::Title) {

@@ -15,7 +15,7 @@ double y() const;
 int get_width() const;
 int get_height() const;
 int get_current_lives() const;
-void compute_current_speed(Player player, bool diagonal);
+void compute_current_speed(bool diagonal, bool slow_mode);
     private:
 double x_pos;
 double y_pos;

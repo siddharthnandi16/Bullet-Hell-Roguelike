@@ -46,13 +46,13 @@ double Player::y() const {
     return y_pos;
 }
 //Function to calculate current player speed as a function of max speed and all speed modifers
-void Player::compute_current_speed(Player player, bool diagonal){
-    double diagonal_modifier, slow_modifier;
-    if(diagonal) diagonal_modifier = sqrt(2);
-    else diagonal_modifier = 1;
-    if(player.slow_mode) slow_modifier = 0.5;
-    else slow_modifier = 1;
-    player.current_speed = player.max_speed * diagonal_modifier * slow_modifier;
+void Player::compute_current_speed(bool diagonal, bool slow_mode) {
+    // Divide by sqrt(2) so diagonal movement isn't ~1.414x faster
+    double diagonal_modifier = diagonal ? 1.0 / std::sqrt(2.0) : 1.0;
+    double slow_modifier = slow_mode ? 0.5 : 1.0;
+
+    this->slow_mode = slow_mode;
+    current_speed = max_speed * diagonal_modifier * slow_modifier;
 }
 //Width and height getters
 int Player::get_width() const {
