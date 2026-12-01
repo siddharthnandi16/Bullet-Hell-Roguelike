@@ -1,2 +1,3 @@
 #pragma once
-void draw_player(const Player& player, int window_w, int window_h);
+#include "layout.h"
+void draw_player(const Player& player, const Layout& l);

@@ -24,11 +24,18 @@ Player::Player(const ShipDef& ship, int max_lives)
 {
 }
 //Function to move player based on input received
-void Player::move(double dx, double dy, double dt, bool diagonal) {
-    x_pos += dx * current_speed * dt;
-    y_pos += dy * current_speed * dt;
-    //Debug print
-   // fprintf(stderr, "%f %f", x_pos,y_pos);
+void Player::move(double dx, double dy, double dt,
+                  double min_x, double max_x, double min_y, double max_y) {
+    double new_x = x_pos + dx * current_speed * dt;
+    double new_y = y_pos + dy * current_speed * dt;
+    //Prevents out of bounds movement
+    double half_w = get_width()  * 0.5;
+    double half_h = get_height() * 0.5;
+    if (new_x - half_w >= min_x && new_x + half_w <= max_x &&
+        new_y - half_h >= min_y && new_y + half_h <= max_y) {
+        x_pos = new_x;
+        y_pos = new_y;
+    }
 }
 //Functions get x and y coordinates of the player
 double Player::x() const {
