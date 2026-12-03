@@ -5,6 +5,7 @@
 #include "platform/input.h"
 #include "render/player_render.h"
 #include "render/layout.h"
+#include "render/bullet_render.h"
 
 enum class Screen { Title, Playing, Shop, Paused, Map_Screen };
 
@@ -44,6 +45,22 @@ void DrawHudFrame(const Layout& l) {
     DrawLine((int)l.hud.x, 0, (int)l.hud.x, (int)l.hud.height,
              { 80, 200, 255, 255 });                         // separator
 }
+//Helper functions group various function calls from other system
+// Builds hitboxes from the enemies and removes bullets that hit them.
+// Returns the indices of the enemies that were hit this frame.
+//Commented out as it relies on as-yet unimplemented enemy storage vectpr
+/*
+std::vector<std::size_t> resolve_player_hits(BulletTracker& tracker,
+                                             const std::vector<Enemy>& enemies) {
+    std::vector<Circle> hitboxes;
+    hitboxes.reserve(enemies.size());
+    for (const Enemy& e : enemies) {
+        hitboxes.push_back({e.x, e.y, e.radius});
+    }
+    return tracker.collide(hitboxes);
+}
+*/
+
 
 //Main gameloop, define all functions above it
 int main() {
@@ -54,40 +71,50 @@ int main() {
     Screen screen = Screen::Title;
     //Initialise data and player object
   ContentDatabase db = load_content_database("Data");
-  Player player(db.ships.at("fighter_jet"), db.tuning.max_lives);
-  //Main gameloop
-    while (!WindowShouldClose()) {
-        int winW = GetScreenWidth();
-        int winH = GetScreenHeight();
-        Rectangle button = StartButtonRect(winW, winH);
-        bool hovered = CheckCollisionPointRec(GetMousePosition(), button);
+  BulletTracker tracker(4096, kPlayW, kPlayH);
+  //Later, hardcoded fighter_jet will be replaced by variable storing type of ship
+  Player player(db.ships.at("fighter_jet"), db.tuning.max_lives, tracker);
+  //Gives the player their ship's starting weapon
+    const ShipDef& ship = db.ships.at(player.id());
+    player.add_weapon(ship.starting_weapon, db);
 
-        // Title screen function calls go here
+    while (!WindowShouldClose()) {
+        const float dt = std::min(GetFrameTime(), 0.05f);
+        const int winW = GetScreenWidth();
+        const int winH = GetScreenHeight();
+        const Layout layout = ComputeLayout(winW, winH);
+        const Rectangle button = StartButtonRect(winW, winH);
+        const bool hovered = CheckCollisionPointRec(GetMousePosition(), button);
+
         if (screen == Screen::Title) {
             bool clicked = hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
             if (IsKeyPressed(KEY_ENTER) || clicked) {
                 screen = Screen::Playing;
             }
+        } else if (screen == Screen::Playing) {
+            Direction dir = read_direction();
+
+            player.compute_current_speed(dir.moving_diagonally, dir.slow_mode);
+            player.move(dir.dx, dir.dy, dt, 0.0, kPlayW, 0.0, kPlayH);
+
+            player.update_shooting(IsKeyDown(KEY_SPACE));
+            //Debug print to check number of bullets
+            DrawText(TextFormat("bullets: %d", (int)tracker.size()), 10, 10, 20, WHITE);
+            tracker.update(dt);
         }
-    //Game logic function calls go here
-    
-        Direction dir = read_direction();
-        player.move(dir.dx, dir.dy, std::min(GetFrameTime(), 0.05f), 0, kPlayW,0,kPlayH);
-        player.compute_current_speed(dir.moving_diagonally, dir.slow_mode);
-    //Drawing function calls go here
+
         BeginDrawing();
+        ClearBackground(BLACK);
         if (screen == Screen::Title) {
             DrawTitle(winW, winH, button, hovered);
         } else {
-            Layout l = ComputeLayout(winW, winH);
-            ClearBackground(BLACK);
-            DrawPlayfieldFrame(l);
-            DrawHudFrame(l);
-            draw_player(player, l);
+            DrawPlayfieldFrame(layout);
+            DrawHudFrame(layout);
+            draw_player(player, layout);
+            draw_bullets(tracker, layout, BulletGraphic{});
         }
         EndDrawing();
     }
-
     CloseWindow();
     return 0;
 }

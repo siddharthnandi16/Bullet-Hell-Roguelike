@@ -102,7 +102,7 @@ std::map<std::string, Rgba> parse_palette(const JsonNode& n) {
 
 BulletTypeDef parse_bullet_type(const JsonNode& n, const ContentDatabase& db) {
     n.require_only({"id", "width", "height", "base_speed", "damage",
-                    "glyph", "color", "tags", "children", "script"});
+                     "color", "tags", "children", "script"});
     BulletTypeDef b;
     b.id = n.get_string("id");
     b.width = n.get_int("width");
@@ -112,7 +112,6 @@ BulletTypeDef parse_bullet_type(const JsonNode& n, const ContentDatabase& db) {
     ensure(b.base_speed > 0.0, n.child("base_speed"), "must be positive");
     b.damage = n.get_int("damage");
     ensure(b.damage >= 0, n.child("damage"), "must be 0 or more");
-    b.glyph = parse_glyph(n.child("glyph"), b.width, b.height);
     b.color = n.get_string("color");
     require_ref(db.palette, n, b.color, "palette color");
     b.tags = optional_strings(n, "tags");

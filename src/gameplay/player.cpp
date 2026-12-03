@@ -5,10 +5,15 @@
 #include <string>
 
 //Constructor for player class
-Player::Player(const ShipDef& ship, int max_lives)
+namespace {
+constexpr double PI = 3.14159265358979;
+constexpr double DEG2RAD = PI / 180.0;
+}
+
+Player::Player(const ShipDef& ship, int max_lives, BulletTracker& tracker)
     : x_pos(192),
       y_pos(224),
-      id(ship.id),
+      id_(ship.id),
       width(ship.width),
       height(ship.height),
       max_speed(ship.speed),
@@ -20,8 +25,58 @@ Player::Player(const ShipDef& ship, int max_lives)
       starting_weapon(ship.starting_weapon),
       slow_mode(false),
       continue_used(false),
-      diagonal_movement(false)  
+      diagonal_movement(false),
+      tracker_(tracker)   // keep this in declaration order to avoid a warning
 {
+}
+
+void Player::add_weapon(const std::string& weapon_id, const ContentDatabase& db) {
+    const WeaponDef& def = db.weapons.at(weapon_id);
+    const BulletTypeDef& bullet = db.bullet_types.at(def.bullet_type);
+
+    int max_level = static_cast<int>(def.levels.size());
+    int level = std::min(std::max(def.starting_level, 1), max_level);
+
+    weapons_.push_back(WeaponSlot{&def, &bullet, level, 0});
+}
+
+void Player::update_shooting(bool fire_held) {
+    for (WeaponSlot& slot : weapons_) {
+        if (slot.cooldown > 0) --slot.cooldown;
+        if (fire_held && slot.cooldown == 0) {
+            fire(*slot.def, *slot.bullet, slot.level);
+            slot.cooldown = slot.def->fire_interval_frames;
+        }
+    }
+}
+
+void Player::fire(const WeaponDef& weapon, const BulletTypeDef& bullet, int level) {
+    const WeaponLevel& lv = weapon.levels[level - 1];
+    const int n = lv.bullet_count;
+    const double spread = lv.angle_deg;
+
+    // Bullets start at the ship's nose and are spread evenly across the arc,
+    // centred on the aim direction.
+    const double muzzle = get_height() * 0.5;
+
+    for (int i = 0; i < n; ++i) {
+        double t = (n == 1) ? 0.0 : (static_cast<double>(i) / (n - 1)) - 0.5;  // -0.5 .. 0.5
+        double angle = aim_deg_ + t * spread;
+        double rad = angle * DEG2RAD;
+        double dx = std::cos(rad);
+        double dy = std::sin(rad);
+
+        RectBullet b{};
+        b.x = x_pos + dx * muzzle;
+        b.y = y_pos + dy * muzzle;
+        b.vx = dx * bullet.base_speed;
+        b.vy = dy * bullet.base_speed;
+        b.angle_deg = angle;
+        b.length = bullet.height;
+        b.width = bullet.width;
+
+        tracker_.add(b);
+    }
 }
 //Function to move player based on input received
 void Player::move(double dx, double dy, double dt,
