@@ -1,12 +1,20 @@
 #pragma once
+#include "behavior.h"
+#include "data/content_database.h"
+
 #include <cstddef>
-#include <string>
-#include <vector>
-#include <cmath>
 #include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+// What happens when the last command finishes.
+//   Exit: the exit step (added by build_runner) moves the enemy off screen, then it despawns.
+//   Loop: the script restarts from its first command and never despawns on its own.
+enum class EndBehavior { Exit, Loop };
 
 // Holds one enemy's script text: comma-separated commands such as
-// "move(left), shoot". owner_index identifies the enemy that runs it.
+// "move(left, 1), shoot(blaster)". owner_index identifies the enemy that runs it.
 class EnemyScriptText {
 public:
     EnemyScriptText(std::string source, std::size_t owner_index);
@@ -24,72 +32,12 @@ private:
     std::vector<std::string> commands_;
 };
 
-// Holds one enemy's script: a comma-separated list of commands such as
-// "move(left), shoot". owner_index is the index of the enemy that runs it.
-class EnemyScript {
-public:
-    EnemyScript(std::string source, std::size_t owner_index);
-
-    const std::string& source() const { return source_; }
-    std::size_t owner_index() const { return owner_index_; }
-
-    // Commands in order, trimmed of surrounding whitespace.
-    // Commas inside parentheses do not split commands.
-    const std::vector<std::string>& commands() const { return commands_; }
-
-private:
-    std::string source_;
-    std::size_t owner_index_;
-    std::vector<std::string> commands_;
-};
-
-// Facts a condition can read this frame. The owner fills these in before its script runs.
-struct ConditionContext {
-    int frame_in_action = 0;
-    int lifetime_frames = 0;
-    float x = 0.0f;
-    float y = 0.0f;
-    bool wall_hit = false;
-    bool screen_exit = false;
-    bool player_hit = false;
-    bool bullet_collided = false;
-    float health_fraction = 1.0f;
-};
-
-// What an action may read and change. Actions record requests here and do not spawn anything.
-struct ActionContext {
-    float x = 0.0f;
-    float y = 0.0f;
-    float vx = 0.0f;
-    float vy = 0.0f;
-    std::string type_name;
-    std::string sprite;
-
-    std::vector<std::string> fire_requests;  // weapon names fired this frame
-    bool despawn_requested = false;
-};
-
-inline float speed_of(const ActionContext& a) {
-    return std::sqrt(a.vx * a.vx + a.vy * a.vy);
-}
-
-// One step of an enemy script, such as move(left) or shoot.
-class ScriptStep {
-public:
-    virtual ~ScriptStep() = default;
-
-    // Applies this step's effect for one frame.
-    virtual void apply(ActionContext& actx, const ConditionContext& cond) = 0;
-
-    // True when the step has finished and the runner should advance.
-    virtual bool finished(const ActionContext& actx, const ConditionContext& cond) const = 0;
-};
-
-// Runs steps in order. When the last step finishes, the script is finished.
+// Runs steps in order. With Exit, the script is finished after its last step.
+// With Loop, it wraps back to the first step instead.
 class EnemyScriptRunner {
 public:
-    explicit EnemyScriptRunner(std::vector<std::unique_ptr<ScriptStep>> steps)
-        : steps_(std::move(steps)) {}
+    EnemyScriptRunner(std::vector<std::unique_ptr<ScriptStep>> steps, EndBehavior end)
+        : steps_(std::move(steps)), loop_(end == EndBehavior::Loop) {}
 
     void tick(ActionContext& actx, const ConditionContext& cond) {
         if (finished()) {
@@ -104,6 +52,9 @@ public:
         if (steps_[index_]->finished(actx, c)) {
             ++index_;
             frame_in_step_ = 0;
+            if (loop_ && index_ >= steps_.size()) {
+                index_ = 0;
+            }
         }
     }
 
@@ -111,8 +62,12 @@ public:
 
 private:
     std::vector<std::unique_ptr<ScriptStep>> steps_;
+    bool loop_;
     std::size_t index_ = 0;
     int frame_in_step_ = 0;
 };
 
-EnemyScriptRunner build_runner(const EnemyScriptText& text);
+// Parses every command, appends the exit step for Exit, and checks that a Loop
+// script has a timed command. Throws DataError on any problem.
+EnemyScriptRunner build_runner(const EnemyScriptText& text, const ContentDatabase& db,
+                               EndBehavior end);

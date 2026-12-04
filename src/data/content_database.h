@@ -54,6 +54,7 @@ struct SpawnDef {
     int x = 0;
     int y = 0;
     std::string script;  // parsed later by the behavior loader
+    std::string end_behavior = "exit";
 };
 
 struct WaveDef {

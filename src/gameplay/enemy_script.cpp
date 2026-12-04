@@ -1,4 +1,5 @@
 #include "enemy_script.h"
+#include "data/json_loader.h"  // DataError
 
 #include <stdexcept>
 #include <utility>
@@ -60,49 +61,26 @@ EnemyScriptText::EnemyScriptText(std::string source, std::size_t owner_index)
     commands_.push_back(finish_command(current, owner_index_, source_));
 }
 
-EnemyScript::EnemyScript(std::string source, std::size_t owner_index)
-    : source_(std::move(source)), owner_index_(owner_index) {
-    int depth = 0;
-    std::string current;
-
-    auto flush = [&]() {
-        std::string cmd = trim(current);
-        if (cmd.empty()) {
-            throw std::invalid_argument("enemy script has an empty command: \"" + source_ + "\"");
-        }
-        commands_.push_back(std::move(cmd));
-        current.clear();
-    };
-
-    for (char c : source_) {
-        if (c == '(') {
-            ++depth;
-        } else if (c == ')') {
-            if (depth == 0) {
-                throw std::invalid_argument("enemy script has an unmatched ')': \"" + source_ + "\"");
-            }
-            --depth;
-        } else if (c == ',' && depth == 0) {
-            flush();
-            continue;
-        }
-        current += c;
-    }
-
-    if (depth != 0) {
-        throw std::invalid_argument("enemy script has an unclosed '(': \"" + source_ + "\"");
-    }
-    flush();
-}
-
-std::unique_ptr<ScriptStep> make_step(const std::string& command) {
-    throw std::invalid_argument("unknown enemy command: \"" + command + "\"");
-}
-
-EnemyScriptRunner build_runner(const EnemyScriptText& text) {
+EnemyScriptRunner build_runner(const EnemyScriptText& text, const ContentDatabase& db,
+                               EndBehavior end) {
     std::vector<std::unique_ptr<ScriptStep>> steps;
+    steps.reserve(text.commands().size() + 1);
+
+    bool has_timed_step = false;
     for (const auto& cmd : text.commands()) {
-        steps.push_back(make_step(cmd));
+        steps.push_back(make_step(cmd, text.owner_index(), db));
+        has_timed_step = has_timed_step || steps.back()->takes_time();
     }
-    return EnemyScriptRunner(std::move(steps));
+
+    if (end == EndBehavior::Loop) {
+        // A loop with no timed step would repeat instantly and never move the enemy.
+        if (!has_timed_step) {
+            throw DataError("enemy " + std::to_string(text.owner_index()) +
+                            " loops but its script has no timed command");
+        }
+    } else {
+        steps.push_back(make_exit_step());
+    }
+
+    return EnemyScriptRunner(std::move(steps), end);
 }

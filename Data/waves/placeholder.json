@@ -6,6 +6,13 @@
   "timeout_frames": 3600,
   "tags": [],
   "spawns": [
-   
+   {
+  "enemy": "scout_drone",
+  "start_frame": 60,
+  "x": 200,
+  "y": 100,
+  "script": "set_speed(40), move_and_shoot(left, basic_blaster, 2), wait(1), move_and_shoot(right, basic_blaster, 2), wait(0.5), shoot(basic_blaster)",
+  "end_behavior": "exit"
+}
   ]
 }

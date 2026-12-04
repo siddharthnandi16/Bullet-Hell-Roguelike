@@ -1,16 +1,19 @@
 #pragma once
 #include "data/content_database.h"
+#include "behavior.h"
 #include "enemy_script.h"
 
 #include <string>
 #include <vector>
 
 // One shot the script asked for this frame. The caller turns these into bullets.
+// aim_deg uses 0 = right, 90 = down.
 struct WeaponShot {
     const WeaponDef* weapon;
     const WeaponLevel* level;
     float x;
     float y;
+    float aim_deg;
 };
 
 // Runtime enemy. Each frame, its script runs first (which may move it and request
@@ -56,7 +59,7 @@ private:
         const WeaponLevel* level;
     };
 
-    WeaponShot shot_for(const std::string& weapon_name) const;
+    WeaponShot shot_for(const std::string& weapon_name, float aim_deg) const;
 
     const EnemyDef* def_;
     const Rgba* color_;
@@ -67,7 +70,7 @@ private:
     float y_;
     int health_;
     bool despawn_ = false;
-     std::vector<std::string> glyph_;   // per-instance copy, so scripts can change it
+    std::vector<std::string> glyph_;   // per-instance copy, so scripts can change it
     std::string texture_path_;         // path only; gameplay code does not load textures
 };
 

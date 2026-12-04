@@ -6,3 +6,4 @@
 
 // Draws every living enemy's glyph on the playfield. Read-only: it never changes enemies.
 void draw_enemies(const std::vector<Enemy>& enemies, const Layout& layout);
+void unload_enemy_textures();

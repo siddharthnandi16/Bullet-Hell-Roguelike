@@ -1,14 +1,15 @@
 // main.cpp
 #include "raylib.h"
 #include "data/content_database.h"
-#include "gameplay/player.h"
 #include "platform/input.h"
 #include "render/player_render.h"
 #include "render/layout.h"
 #include "render/bullet_render.h"
-#include "gameplay/enemy.h"
-#include "gameplay/wave_runner.h"
 #include "render/enemy_render.h"
+#include "gameplay/play_state.h"
+
+#include <algorithm>
+#include <optional>
 
 enum class Screen { Title, Playing, Shop, Paused, Map_Screen };
 
@@ -39,52 +40,27 @@ void DrawTitle(int winW, int winH, Rectangle button, bool hovered) {
 }
 
 void DrawPlayfieldFrame(const Layout& l) {
-    DrawRectangleRec(l.play, { 0, 0, 0, 255 });          // playfield background
+    DrawRectangleRec(l.play, { 0, 0, 0, 255 });                // playfield background
     DrawRectangleLinesEx(l.play, 2.0f, { 80, 200, 255, 255 }); // border
 }
 
 void DrawHudFrame(const Layout& l) {
-    DrawRectangleRec(l.hud, { 20, 20, 30, 255 });            // HUD background, empty for now
+    DrawRectangleRec(l.hud, { 20, 20, 30, 255 });              // HUD background, empty for now
     DrawLine((int)l.hud.x, 0, (int)l.hud.x, (int)l.hud.height,
-             { 80, 200, 255, 255 });                         // separator
-}
-//Helper functions group various function calls from other system
-//Resolves damage to enemies done by player weapons
-void resolve_player_hits(BulletTracker& tracker, std::vector<Enemy>& enemies) {
-    std::vector<Circle> hitboxes;
-    hitboxes.reserve(enemies.size());
-    for (const Enemy& e : enemies) {
-        // Assumed: circular hitbox with radius = half the enemy's width.
-        hitboxes.push_back({e.x(), e.y(), e.width() / 2.0f});
-    }
-
-    for (const BulletHit& hit : tracker.collide(hitboxes)) {
-        // Bomb damage is not involved here, so from_bomb is false.
-        // Dead enemies are removed by update_enemies on the next tick.
-        enemies[hit.target].take_damage(static_cast<int>(hit.damage), false);
-    }
+             { 80, 200, 255, 255 });                           // separator
 }
 
-
-
-//Main gameloop, define all functions above it
 int main() {
     InitWindow(858, 721, "Bullet-Hell Roguelike");
     SetWindowState(FLAG_WINDOW_RESIZABLE);
     SetTargetFPS(60);
 
     Screen screen = Screen::Title;
-    //Initialise data and player object
-  ContentDatabase db = load_content_database("Data");
-  BulletTracker player_tracker(2048, kPlayW, kPlayH);
-  //Later, hardcoded fighter_jet will be replaced by variable storing type of ship
-  Player player(db.ships.at("fighter_jet"), db.tuning.max_lives, player_tracker);
-  //Gives the player their ship's starting weapon
-    const ShipDef& ship = db.ships.at(player.id());
-    player.add_weapon(ship.starting_weapon, db);
-    //Sets up wave runner
-    const WaveDef& wave = db.waves.at("placeholder"); //
-    WaveRunner runner(wave, db);
+    ContentDatabase db = load_content_database("Data");
+
+    // Created when a run starts, so each run begins from fresh state.
+    std::optional<PlayState> play;
+
     while (!WindowShouldClose()) {
         const float dt = std::min(GetFrameTime(), 0.05f);
         const int winW = GetScreenWidth();
@@ -94,48 +70,41 @@ int main() {
         const bool hovered = CheckCollisionPointRec(GetMousePosition(), button);
 
         if (screen == Screen::Title) {
-            bool clicked = hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+            const bool clicked = hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
             if (IsKeyPressed(KEY_ENTER) || clicked) {
+                play.emplace(db, "placeholder");
                 screen = Screen::Playing;
             }
         } else if (screen == Screen::Playing) {
-            Direction dir = read_direction();
+            const Direction dir = read_direction();
 
-            player.compute_current_speed(dir.moving_diagonally, dir.slow_mode);
-            player.move(dir.dx, dir.dy, dt, 0.0, kPlayW, 0.0, kPlayH);
+            PlayerInput input;
+            input.dx = dir.dx;
+            input.dy = dir.dy;
+            input.moving_diagonally = dir.moving_diagonally;
+            input.slow_mode = dir.slow_mode;
+            input.fire_held = IsKeyDown(KEY_SPACE);
 
-            player.update_shooting(IsKeyDown(KEY_SPACE));
-            //Debug print to check number of bullets
-            //DrawText(TextFormat("bullets: %d", (int)player_tracker.size()), 10, 10, 20, WHITE);
-            player_tracker.update(dt);
-            //Will hold code
-            ConditionContext world;  // fill in screen_exit, player_hit, etc.
-            runner.tick(world);
-            resolve_player_hits(player_tracker, runner.enemies());
-            // runner.shots() holds this frame's shots
-            if (runner.finished()) { /* Will hold code for moving to next wave */ }
-            //Enemy spawning and updating function, depends on as yet unbuilt wave system
-            /*
-            spawn_due_enemies(wave, wave_frame, db, cursor, enemies);
-            update_enemies(enemies, world, shots);
-            ++wave_frame;
-            */
-            
+            update_playing(*play, input, dt);
+
+            if (play->wave.finished()) { /* Will hold code for moving to the next wave */ }
         }
 
         BeginDrawing();
         ClearBackground(BLACK);
         if (screen == Screen::Title) {
             DrawTitle(winW, winH, button, hovered);
-        } else {
+        } else if (play) {
             DrawPlayfieldFrame(layout);
             DrawHudFrame(layout);
-            draw_player(player, layout);
-            draw_bullets(player_tracker, layout, db.palette);
-            draw_enemies(runner.enemies(), layout);
+            draw_player(play->player, layout);
+            draw_bullets(play->player_tracker, layout, db.palette);
+            draw_bullets(play->enemy_tracker, layout, db.palette);
+            draw_enemies(play->wave.enemies(), layout);
         }
         EndDrawing();
     }
+    unload_enemy_textures();
     CloseWindow();
     return 0;
 }

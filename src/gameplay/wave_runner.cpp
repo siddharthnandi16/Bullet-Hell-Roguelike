@@ -1,4 +1,5 @@
 #include "wave_runner.h"
+#include "enemy_fire.h"
 
 void spawn_due_enemies(const WaveDef& wave, int frame, const ContentDatabase& db,
                        WaveCursor& cursor, std::vector<Enemy>& enemies) {
@@ -21,6 +22,8 @@ void WaveRunner::tick(const ConditionContext& world) {
     shots_.clear();
     spawn_due_enemies(wave_, wave_frame_, db_, cursor_, enemies_);
     update_enemies(enemies_, world, shots_);
+    //Debug print to check that bullets are firing
+    //std::fprintf(stderr, "shots this frame: %zu\n", shots_.size());
     ++wave_frame_;
 }
 

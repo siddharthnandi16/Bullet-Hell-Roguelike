@@ -1,8 +1,9 @@
 #include "enemy.h"
 #include "data/json_loader.h"  // DataError
 #include "enemy_script.h"
-#include <utility>
+
 #include <algorithm>
+#include <utility>
 
 void update_enemies(std::vector<Enemy>& enemies,
                     const ConditionContext& world,
@@ -25,8 +26,8 @@ Enemy::Enemy(const EnemyDef& def, const ContentDatabase& db,
       x_(x),
       y_(y),
       health_(def.max_health),
-       glyph_(def.glyph),
-      texture_path_(def.texture_path)  {
+      glyph_(def.glyph),
+      texture_path_(def.texture_path) {
     if (def.max_health <= 0) {
         throw DataError("enemy '" + def.id + "' has non-positive max_health");
     }
@@ -59,8 +60,20 @@ Enemy Enemy::from_spawn(const SpawnDef& spawn, const ContentDatabase& db,
     if (it == db.enemies.end()) {
         throw DataError("spawn references unknown enemy '" + spawn.enemy + "'");
     }
-    EnemyScriptRunner script = build_runner(EnemyScriptText(spawn.script, index));
-    return Enemy(it->second, db, std::move(script),
+    const EnemyDef& def = it->second;
+
+    EndBehavior end;
+    if (spawn.end_behavior == "exit") {
+        end = EndBehavior::Exit;
+    } else if (spawn.end_behavior == "loop") {
+        end = EndBehavior::Loop;
+    } else {
+        throw DataError("spawn of enemy '" + def.id + "' has unknown end_behavior '" +
+                        spawn.end_behavior + "'");
+    }
+
+    EnemyScriptRunner script = build_runner(EnemyScriptText(spawn.script, index), db, end);
+    return Enemy(def, db, std::move(script),
                  static_cast<float>(spawn.x), static_cast<float>(spawn.y));
 }
 
@@ -72,6 +85,7 @@ void Enemy::tick(const ConditionContext& world, std::vector<WeaponShot>& out_sho
     ConditionContext cond = world;
     cond.x = x_;
     cond.y = y_;
+    cond.screen_exit = y_ > world.playfield_bottom;
     cond.health_fraction = static_cast<float>(health_) / static_cast<float>(def_->max_health);
 
     actx_.x = x_;
@@ -80,8 +94,8 @@ void Enemy::tick(const ConditionContext& world, std::vector<WeaponShot>& out_sho
     x_ = actx_.x;
     y_ = actx_.y;
 
-    for (const auto& weapon_name : actx_.fire_requests) {
-        out_shots.push_back(shot_for(weapon_name));
+    for (const FireRequest& req : actx_.fire_requests) {
+        out_shots.push_back(shot_for(req.weapon, req.aim_deg));
     }
     actx_.fire_requests.clear();
 
@@ -104,10 +118,10 @@ bool Enemy::take_damage(int amount, bool from_bomb) {
     return !alive();
 }
 
-WeaponShot Enemy::shot_for(const std::string& weapon_name) const {
+WeaponShot Enemy::shot_for(const std::string& weapon_name, float aim_deg) const {
     for (const auto& slot : weapons_) {
         if (slot.name == weapon_name) {
-            return WeaponShot{slot.def, slot.level, x_, y_};
+            return WeaponShot{slot.def, slot.level, x_, y_, aim_deg};
         }
     }
     throw DataError("enemy '" + def_->id + "' script fires unknown weapon '" + weapon_name + "'");

@@ -45,13 +45,20 @@ Offset parse_offset(const JsonNode& n) {
     return Offset{n.get_int("offset_x"), n.get_int("offset_y")};
 }
 
-std::vector<std::string> parse_glyph(const JsonNode& g, int width, int height) {
+std::vector<std::string> parse_glyph(const JsonNode& g) {
     std::vector<std::string> rows;
     for (const JsonNode& r : g.items()) rows.push_back(r.as_string());
-    ensure(static_cast<int>(rows.size()) == height, g, "glyph needs one row per height");
-    for (const std::string& row : rows)
-        ensure(static_cast<int>(row.size()) == width, g,
-               "every glyph row must be exactly width characters");
+    ensure(!rows.empty(), g, "glyph needs at least one row");
+
+    const std::size_t cols = rows.front().size();
+    ensure(cols > 0, g, "glyph rows cannot be empty");
+
+    for (const std::string& row : rows) {
+        ensure(row.size() == cols, g, "every glyph row must be the same length");
+        for (char ch : row)
+            ensure(ch >= 0x20 && ch <= 0x7E, g,
+                   "each glyph cell must be one printable ASCII character");
+    }
     return rows;
 }
 
@@ -201,7 +208,7 @@ EnemyDef parse_enemy(const JsonNode& n, const ContentDatabase& db) {
     ensure(e.max_health > 0, n.child("max_health"), "must be positive");
     e.weapons = n.get_strings("weapons");
     for (const std::string& w : e.weapons) require_ref(db.weapons, n, w, "weapon");
-    e.glyph = parse_glyph(n.child("glyph"), e.width, e.height);
+    e.glyph = parse_glyph(n.child("glyph"));
     e.color = n.get_string("color");
     require_ref(db.palette, n, e.color, "palette color");
     e.contact_damage = n.get_int("contact_damage");
@@ -305,7 +312,7 @@ UpgradeDef parse_upgrade(const JsonNode& n, const ContentDatabase& db) {
 
 WaveDef parse_wave(const JsonNode& n, const ContentDatabase& db) {
     n.require_only({"id", "difficulty", "base_payout", "par_seconds",
-                    "timeout_frames", "tags", "spawns"});
+                    "timeout_frames", "tags", "spawns" });
     WaveDef w;
     w.id = n.get_string("id");
     w.difficulty = n.get_int("difficulty");
@@ -319,7 +326,7 @@ WaveDef parse_wave(const JsonNode& n, const ContentDatabase& db) {
     w.tags = optional_strings(n, "tags");
 
     for (const JsonNode& s : n.get_array("spawns")) {
-        s.require_only({"enemy", "start_frame", "x", "y", "script"});
+        s.require_only({"enemy", "start_frame", "x", "y", "script", "end_behavior"});
         SpawnDef sp;
         sp.enemy = s.get_string("enemy");
         require_ref(db.enemies, s, sp.enemy, "enemy");
@@ -328,7 +335,8 @@ WaveDef parse_wave(const JsonNode& n, const ContentDatabase& db) {
                s.child("start_frame"), "must be at least 0 and below timeout_frames");
         sp.x = s.get_int("x");
         sp.y = s.get_int("y");
-        sp.script = s.get_raw("script");
+        sp.script = s.get_string("script");
+        sp.end_behavior = s.get_string("end_behavior");
         w.spawns.push_back(std::move(sp));
     }
     return w;
