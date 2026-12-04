@@ -1,13 +1,17 @@
 # Enemy Rendering Documentation
 
-This document covers the code that draws enemies on screen: `draw_enemies` and its helper. It is written for a programmer who will change how enemies look or add a texture path.
+This document covers the code that draws enemies on screen: `draw_enemies`, its helpers, and the texture cache. It is written for a programmer who will change how enemies look or add a texture path.
 
 ## 1. Overview
 
 Rendering reads enemy state and draws it. It never changes an enemy. Gameplay code does not call raylib, so all drawing lives in `src/render/`.
 
+Each enemy's glyph is baked once into a render texture, then drawn as a textured quad each frame:
+
 ```
-WaveRunner::enemies()  ->  draw_enemies(enemies, layout)  ->  raylib DrawText per glyph character
+WaveRunner::enemies()  ->  draw_enemies(enemies, layout)
+                              -> glyph_texture(enemy)   // cached; baked on first use
+                              -> DrawTexturePro          // stretched to width x height
 ```
 
 ## 2. Files
@@ -15,8 +19,8 @@ WaveRunner::enemies()  ->  draw_enemies(enemies, layout)  ->  raylib DrawText pe
 | File | Contents |
 |---|---|
 | `src/render/layout.h` | Playfield size in logic units, `Layout`, `ComputeLayout`, `ToScreen` |
-| `src/render/enemy_render.h` | Declaration of `draw_enemies` |
-| `src/render/enemy_render.cpp` | `draw_enemies` and the anonymous-namespace helper `draw_one_enemy` |
+| `src/render/enemy_render.h` | Declarations of `draw_enemies` and `unload_enemy_textures` |
+| `src/render/enemy_render.cpp` | `draw_enemies`, `unload_enemy_textures`, and the anonymous-namespace helpers that bake and cache glyph textures |
 
 ## 3. Coordinate Systems
 
@@ -37,37 +41,63 @@ screen = layout.play.origin + logic * layout.scale
 
 ```cpp
 void draw_enemies(const std::vector<Enemy>& enemies, const Layout& layout);
+void unload_enemy_textures();
 ```
 
-Draws every enemy for which `alive()` is true. Dead enemies are skipped. Enemies waiting to be removed (`wants_despawn()`) are still drawn until `update_enemies` removes them, which happens within the same frame.
+`draw_enemies` draws every enemy for which `alive()` is true. Dead enemies are skipped. Enemies waiting to be removed (`wants_despawn()`) are still drawn until `update_enemies` removes them, which happens within the same frame. The function is `const` with respect to the enemies and cannot change them.
 
-The function is `const` with respect to the enemies. It cannot change them.
+`unload_enemy_textures` frees every cached glyph texture and empties the cache. It must be called while the window is still open, before `CloseWindow()`, because render textures live on the GPU.
 
 Usage:
 
 ```cpp
 Layout layout = ComputeLayout(GetScreenWidth(), GetScreenHeight());
 draw_enemies(runner.enemies(), layout);
+
+// at shutdown, before CloseWindow():
+unload_enemy_textures();
+CloseWindow();
 ```
 
-Call it after `runner.tick(world)` so the enemies are drawn in their updated positions.
+Call `draw_enemies` after `runner.tick(world)` so the enemies are drawn in their updated positions.
 
 ## 5. How One Enemy Is Drawn
 
 `draw_one_enemy` in the anonymous namespace does the work:
 
-1. Reads `glyph()`, which is a list of strings, one per row. If it is empty, nothing is drawn.
-2. Splits the enemy's logic height evenly across the rows to get the row height in logic units.
-3. Multiplies by `layout.scale` to get row height and character width in screen pixels:
-   - `cell_h` is the row height in pixels.
-   - `cell_w` is `cell_h * 0.6`, an approximation of a monospace character's width-to-height ratio.
-4. Sets the font size to `cell_h`, with a minimum of 1.
-5. Converts the enemy's top-left logic position to screen pixels with `ToScreen`.
-6. For each character in each row, draws it with `DrawText` at `origin + (col * cell_w, row * cell_h)`. Spaces are skipped, so gaps in the glyph stay transparent.
+1. Reads `glyph()`. If it is empty, or its first row is empty, nothing is drawn.
+2. Gets the glyph's texture from `glyph_texture`, which bakes it on first use (section 6).
+3. Converts the enemy's top-left logic position to screen pixels with `ToScreen`.
+4. Draws the texture with `DrawTexturePro`, stretched to `width() * layout.scale` by `height() * layout.scale` pixels, with a white tint so the baked color is shown unchanged.
 
-The enemy's color comes from `color()`, converted from the palette's `Rgba` to raylib's `Color`.
+The texture is stored upside down, so the source rectangle uses a negative height. The texture uses bilinear filtering.
 
-## 6. Glyph Format
+## 6. Glyph Textures and the Cache
+
+`glyph_texture(enemy)` returns a cached `RenderTexture2D`. The cache is keyed by:
+
+- the glyph rows (`std::vector<std::string>`), and
+- the enemy's color, packed into a 32-bit RGBA value.
+
+The color is part of the key because it is baked into the texture. Two enemies with the same glyph but different colors use two textures.
+
+`bake_glyph` builds a texture once per key:
+
+1. Creates a render texture of `cols * kCellW` by `rows * kCellH` texels, where `cols` is the length of the first row.
+2. Clears it to transparent (`BLANK`).
+3. Draws each non-space character with `DrawText` at `(col * kCellW, row * kCellH)`, using font size `kFontSize`.
+
+Constants (texel size only, since the final size comes from the enemy's dimensions):
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `kCellW` | 10 | texels per glyph column |
+| `kCellH` | 16 | texels per glyph row |
+| `kFontSize` | 16 | font size used when baking |
+
+Because the texture is stretched to the enemy's size, these constants affect only the sharpness of the glyph, not its on-screen size.
+
+## 7. Glyph Format
 
 A glyph is a list of strings, one per row:
 
@@ -79,28 +109,38 @@ A glyph is a list of strings, one per row:
 ]
 ```
 
-- All rows should be the same length. Shorter rows are drawn left-aligned, and their missing columns are simply empty.
-- Spaces are transparent.
-- The glyph's rows fill the enemy's `height()` in logic units. Its columns are not tied to `width()` directly, because the character width is set by `cell_w`. A glyph with more columns than the enemy's width will extend past its hitbox.
+The loader (`parse_glyph` in `content_database.cpp`) enforces:
 
-## 7. Known Limitations
+- At least one row.
+- Every row is the same length, and that length is at least 1.
+- Every character is printable ASCII (0x20 to 0x7E). Each character is one cell, so multi-byte UTF-8 characters are rejected.
 
-- **Per-character drawing.** Each character is one `DrawText` call. This is simple but slow when many enemies are on screen. If it becomes a bottleneck, render each glyph once to a texture and draw that texture instead.
-- **Approximate character width.** `cell_w = cell_h * 0.6` is an estimate. Glyphs using a font with a different width ratio will drift horizontally. Measure the font with `MeasureText` if exact alignment matters.
+The loader does not check the glyph's size against `width` and `height`. The glyph is stretched to fill the enemy's box, so a glyph whose proportions differ from the box will look distorted.
+
+Spaces are transparent.
+
+## 8. Known Limitations
+
+- **Stretching.** The glyph is scaled to `width x height` with no regard for its own aspect ratio. Keep the glyph's proportions close to the enemy's box if the art matters.
+- **Texture lifetime.** The cache lives in a static map. Textures are not released until `unload_enemy_textures` runs. Forgetting that call leaks GPU memory and can fail at shutdown.
+- **Key cost.** Each call to `glyph_texture` copies the glyph rows to build the lookup key. This is cheap for small glyphs. If profiling shows it matters, key the cache on the enemy definition's address instead.
+- **One glyph per enemy.** The renderer draws one glyph per enemy. Animation frames or alternate looks would need a new field and renderer support.
 - **Top-left origin assumed.** `x()` and `y()` are treated as the top-left corner. If `Enemy` positions represent the center, shift the origin by half the width and height in `draw_one_enemy`.
-- **Default font.** `DrawText` uses raylib's default font. A monospace font loaded with `LoadFontEx` will align better, but that requires passing a `Font` into `draw_enemies`.
+- **Default font.** The glyph is baked with raylib's default font. A monospace font loaded with `LoadFontEx` would give cleaner characters, but that requires passing a `Font` into the bake step.
 
-## 8. Texture Path (Not Yet Used)
+## 9. Texture Path (Not Yet Used)
 
 `Enemy::texture_path()` returns a file path, which may be empty. The rendering code does not use it yet. When an enemy has a texture path, the renderer should:
 
 1. Load the texture once and cache it, keyed by path. Gameplay code never loads textures.
-2. Draw the texture at the enemy's position and size instead of the glyph.
-3. Fall back to glyph drawing when the path is empty or the file fails to load.
+2. Draw the texture at the enemy's position and size instead of the glyph texture.
+3. Fall back to the glyph texture when the path is empty or the file fails to load.
 
-## 9. Open Items
+The same cache lifetime rules apply: add the new textures to `unload_enemy_textures`.
 
-- Texture loading, caching, and drawing (section 8).
-- Choosing between `DrawText` and a monospace `Font` for glyph alignment.
+## 10. Open Items
+
+- Texture path loading, caching, and drawing (section 9).
+- Choosing a monospace `Font` for the bake step instead of the default font.
 - Confirming whether `Enemy` positions are top-left or center.
 - Drawing enemy bullets and the player's ship, which are outside this document.

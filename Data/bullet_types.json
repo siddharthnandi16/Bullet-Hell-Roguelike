@@ -6,8 +6,8 @@
       "height": 5,
       "base_speed": 100.0,
       "damage": 1,
-      "color": "blue",
-      "shape": "triangle",
+      "color": "white",
+      "shape": "rect",
       "tags": [],
       "children": [],
       "script": {

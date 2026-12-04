@@ -2,8 +2,8 @@
   "enemies": [
     {
       "id": "scout_drone",
-      "width": 10,
-      "height": 10,
+      "width": 20,
+      "height": 20,
       "max_health": 8,
       "weapons": ["basic_blaster"],
       "glyph": ["#"],
