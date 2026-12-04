@@ -5,20 +5,5 @@
   "par_seconds": 30.0,
   "timeout_frames": 3600,
   "tags": [],
-  "spawns": [
-    {
-      "enemy": "grunt",
-      "start_frame": 60,
-      "x": 10,
-      "y": 0,
-      "script": "move(down)"
-    },
-    {
-      "enemy": "grunt",
-      "start_frame": 120,
-      "x": 40,
-      "y": 0,
-      "script": "move(down), shoot"
-    }
-  ]
+  "spawns": []
 }

@@ -57,7 +57,7 @@ Enemy Enemy::from_spawn(const SpawnDef& spawn, const ContentDatabase& db,
     if (it == db.enemies.end()) {
         throw DataError("spawn references unknown enemy '" + spawn.enemy + "'");
     }
-    EnemyScriptRunner script = build_runner(EnemyScriptText(spawn.script_json, index));
+    EnemyScriptRunner script = build_runner(EnemyScriptText(spawn.script, index));
     return Enemy(it->second, db, std::move(script),
                  static_cast<float>(spawn.x), static_cast<float>(spawn.y));
 }
