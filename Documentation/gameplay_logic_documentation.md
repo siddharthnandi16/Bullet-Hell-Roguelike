@@ -184,3 +184,92 @@ Constants `PI` and `DEG2RAD`, the same as in `bullets.cpp`.
 - `add_weapon` has no duplicate check. Upgrades that grant a weapon the player already has will create a second slot.
 - Stage-clear power-ups that raise `slot.level` are not written yet.
 - Enemy-side bullets, bombs, and specials are not implemented.
+
+---
+
+## Update 2026-12-04: basic player system complete
+
+The basic player system is complete: the player holds weapons, fires them, its bullets move and collide with enemies, and enemies take damage from them. The sections above describe the first version. The changes below replace parts of it.
+
+### `RectBullet` (updated)
+
+| Field | Type | Meaning |
+|---|---|---|
+| `x`, `y` | `double` | Centre position, logic units |
+| `vx`, `vy` | `double` | Velocity, logic units per second |
+| `angle_deg` | `double` | Direction of travel, degrees |
+| `length` | `double` | Size along the direction of travel |
+| `width` | `double` | Size across the direction of travel |
+| `bullet_type` | `const BulletTypeDef*` | The bullet type. Holds damage, shape, colour, speed, and size |
+
+The `damage` field was removed. Damage is read through `bullet_type->damage`. The bullet stores only the pointer, so shape, colour, and damage are not copied into each bullet.
+
+`bullets.h` forward-declares `BulletTypeDef`. `bullets.cpp` includes `data/content_database.h`, because it reads `damage` through the pointer. Every bullet must have `bullet_type` set. A null pointer would crash `collide`.
+
+### `BulletHit` (new)
+
+```cpp
+struct BulletHit {
+    std::size_t target;   // index into the targets vector
+    double damage;        // damage carried by the bullet that hit
+};
+```
+
+### `BulletTracker::collide` (updated)
+
+```cpp
+std::vector<BulletHit> collide(const std::vector<Circle>& targets);
+```
+
+It returns a `BulletHit` for each hit, not just the target index. Each hit bullet is removed. Bullets are checked from last to first, so swap-with-last removal is safe.
+
+The earlier version returning `std::vector<std::size_t>` was removed. Two `collide` declarations that differ only in return type cannot coexist.
+
+### `Player::fire` (updated)
+
+Each bullet sets `b.bullet_type = &bullet;` and no other type data. `damage` is no longer copied.
+
+### `Enemy` (new)
+
+```cpp
+struct Enemy {
+    double x, y;
+    double radius;
+    int health;
+};
+```
+
+### `resolve_player_hits` (replaces the commented-out version in `main.cpp`)
+
+```cpp
+void resolve_player_hits(BulletTracker& tracker, std::vector<Enemy>& enemies);
+```
+
+It does three things in order:
+
+1. Builds a `Circle` hitbox for each enemy.
+2. Calls `tracker.collide` and subtracts each hit's damage from the enemy's health. Several bullets can hit one enemy in the same frame, and each applies its own damage.
+3. Removes enemies with `health <= 0` using `std::remove_if` and `erase`. This runs after all damage, so the indices used in step 2 stay valid.
+
+Call it after `tracker.update(dt)`. The function needs `#include <algorithm>`.
+
+### Bullet type validation (new)
+
+`BulletTypeDef` has a `shape` string. `content_database.cpp` validates each bullet type's shape at load, using `validate_bullet_shapes`. An unknown shape throws `DataError` naming the file, the bullet id, and the shape.
+
+Allowed shapes: `rect`, `circle`, `ring`, `triangle`, `hexagon`, `ellipse`, `line`. The same list is in the renderer, so the two must be kept in step.
+
+### Resolved from the earlier known gaps
+
+- `RectBullet` now reaches damage through `bullet_type`.
+- Enemies have a health value and take damage from collisions.
+
+### Remaining known gaps
+
+- `BulletTypeDef::damage` is an `int`, and `BulletHit::damage` is a `double`. The conversion is explicit at `push_back`. Fractional damage is not supported.
+- `bullet_type` is not checked for null. Every creation path must set it.
+- `Player::fire` still has the `stderr` debug output in `add_weapon`. Remove it when no longer needed.
+- Enemy bullets have no tracker yet. The plan is a second `BulletTracker` for enemy bullets.
+- Enemy drawing is not implemented.
+- Per-bullet colour within one type is not supported. Each type has one colour.
+- Enemy shape and pattern registry work from the enemy-behavior plan is not started.

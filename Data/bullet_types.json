@@ -6,7 +6,8 @@
       "height": 5,
       "base_speed": 100.0,
       "damage": 1,
-      "color": "enemy_bullet",
+      "color": "blue",
+      "shape": "triangle",
       "tags": [],
       "children": [],
       "script": {
@@ -20,6 +21,7 @@
       "base_speed": 100.0,
       "damage": 2,
       "color": "enemy_bullet_special",
+      "shape": "circle",
       "tags": ["splits_on_expire"],
       "children": ["basic_pellet"],
       "script": {

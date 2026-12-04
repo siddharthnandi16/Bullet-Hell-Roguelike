@@ -1,7 +1,5 @@
 #include "gameplay/bullets.h"
-
-#include "gameplay/bullets.h"
-
+#include "data/content_database.h"
 #include <algorithm>
 #include <cmath>
 
@@ -59,23 +57,21 @@ void BulletTracker::update(double dt) {
         }
     }
 }
+void BulletTracker::remove_at(std::size_t i) {
+    bullets_[i] = bullets_.back();
+    bullets_.pop_back();
+}
 
-std::vector<std::size_t> BulletTracker::collide(const std::vector<Circle>& targets) {
-    std::vector<std::size_t> hits;
-    // Iterate backwards so swap-remove never skips an unchecked bullet.
+std::vector<BulletHit> BulletTracker::collide(const std::vector<Circle>& targets) {
+    std::vector<BulletHit> hits;
     for (std::size_t i = bullets_.size(); i-- > 0;) {
         for (std::size_t t = 0; t < targets.size(); ++t) {
             if (circle_hits_rect(targets[t], bullets_[i])) {
-                hits.push_back(t);
+                hits.push_back(BulletHit{ t, static_cast<double>(bullets_[i].bullet_type->damage) });
                 remove_at(i);
                 break;
             }
         }
     }
     return hits;
-}
-
-void BulletTracker::remove_at(std::size_t i) {
-    bullets_[i] = bullets_.back();
-    bullets_.pop_back();
 }

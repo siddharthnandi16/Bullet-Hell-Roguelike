@@ -1,10 +1,11 @@
 #include "data/content_database.h"
-
 #include "data/json_loader.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <set>
+#include<string>
 
 namespace fs = std::filesystem;
 
@@ -102,7 +103,7 @@ std::map<std::string, Rgba> parse_palette(const JsonNode& n) {
 
 BulletTypeDef parse_bullet_type(const JsonNode& n, const ContentDatabase& db) {
     n.require_only({"id", "width", "height", "base_speed", "damage",
-                     "color", "tags", "children", "script"});
+                     "color", "tags", "children", "script", "shape"});
     BulletTypeDef b;
     b.id = n.get_string("id");
     b.width = n.get_int("width");
@@ -114,6 +115,7 @@ BulletTypeDef parse_bullet_type(const JsonNode& n, const ContentDatabase& db) {
     ensure(b.damage >= 0, n.child("damage"), "must be 0 or more");
     b.color = n.get_string("color");
     require_ref(db.palette, n, b.color, "palette color");
+    b.shape = n.get_string("shape");
     b.tags = optional_strings(n, "tags");
     b.children = optional_strings(n, "children");
     b.script_json = n.get_raw("script");
@@ -339,7 +341,28 @@ void check_bullet_children(const ContentDatabase& db) {
                 throw DataError("bullet_types.json: bullet '" + id +
                                 "' has unknown child '" + child + "'");
 }
+namespace {
+// Must match the shapes handled in draw_shape (bullet_render.cpp).
+const std::set<std::string>& allowed_bullet_shapes() {
+    static const std::set<std::string> shapes = {
+        "rect", "circle", "ring", "triangle", "hexagon", "ellipse", "line"
+    };
+    return shapes;
+}
 
+bool is_allowed_bullet_shape(const std::string& shape) {
+    return allowed_bullet_shapes().count(shape) > 0;
+}
+
+void validate_bullet_shapes(const std::map<std::string, BulletTypeDef>& types) {
+    for (const auto& [id, type] : types) {
+        if (!is_allowed_bullet_shape(type.shape)) {
+            throw DataError("bullet_types.json: bullet '" + id +
+                            "' has unknown shape '" + type.shape + "'");
+        }
+    }
+}
+} // namespace
 template <typename T, typename Parse>
 void load_table(const std::string& path, const char* key,
                 std::map<std::string, T>& table, Parse parse) {
@@ -372,6 +395,7 @@ ContentDatabase load_content_database(const std::string& dir) {
 
     load_table(dir + "/bullet_types.json", "bullets", db.bullet_types,
                [&](const JsonNode& n) { return parse_bullet_type(n, db); });
+    validate_bullet_shapes(db.bullet_types);
     check_bullet_children(db);
 
     load_table(dir + "/weapons.json", "weapons", db.weapons,

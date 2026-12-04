@@ -72,10 +72,12 @@ struct BulletTypeDef {
     double base_speed = 0.0;
     int damage = 0;
     std::vector<std::string> glyph;
-    std::string color;
+    BulletTypeDef* type;
     std::vector<std::string> tags;
     std::vector<std::string> children;
     std::string script_json;  // parsed later by the behavior loader
+    std::string color;
+    std::string shape;
 };
 
 struct WeaponLevel {
@@ -83,7 +85,7 @@ struct WeaponLevel {
     double angle_deg = 0.0;
 };
 
-struct WeaponDef {
+struct WeaponDef{
     std::string id;
     std::string display_name;
     std::string bullet_type;

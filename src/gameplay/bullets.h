@@ -1,4 +1,5 @@
 #pragma once
+#include "data/content_database.h"
 #include <cstddef>
 #include <vector>
 
@@ -9,11 +10,17 @@ struct RectBullet {
     double angle_deg;   // direction of travel
     double length;      // size along the direction of travel
     double width;       // size across the direction of travel
+    const BulletTypeDef* bullet_type;
 };
 
 // Circular hitbox for enemies and bosses.
 struct Circle {
     double x, y, r;
+};
+
+struct BulletHit {
+    std::size_t target;   // index into the targets vector
+    double damage;        // damage carried by the bullet that hit
 };
 
 class BulletTracker {
@@ -24,14 +31,10 @@ public:
 
     bool add(const RectBullet& b);   // returns false and counts the failure at the cap
     void update(double dt);                    // moves bullets and removes those off screen
-
-    // Removes each bullet that hits a target. Returns the index of every target hit.
-    std::vector<std::size_t> collide(const std::vector<Circle>& targets);
-
     const std::vector<RectBullet>& bullets() const { return bullets_; }
     std::size_t size() const { return bullets_.size(); }
     std::size_t failed_spawns() const { return failed_spawns_; }
-
+    std::vector<BulletHit> collide(const std::vector<Circle>& targets);
 private:
     void remove_at(std::size_t i);   // swap-with-last removal
     bool off_screen(const RectBullet& b) const;
@@ -42,3 +45,8 @@ private:
     double play_h_;
     std::size_t failed_spawns_ = 0;
 };
+
+bool circle_hits_rect(const Circle& c, const RectBullet& b);
+
+
+

@@ -6,7 +6,6 @@
 
 #include "content/ships.h"
 #include "data/content_database.h"
-#include "data/content_database.h"
 #include "bullets.h"   
 #include <vector>
 

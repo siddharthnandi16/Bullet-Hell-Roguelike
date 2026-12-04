@@ -74,7 +74,7 @@ void Player::fire(const WeaponDef& weapon, const BulletTypeDef& bullet, int leve
         b.angle_deg = angle;
         b.length = bullet.height;
         b.width = bullet.width;
-
+        b.bullet_type = &bullet;
         tracker_.add(b);
     }
 }

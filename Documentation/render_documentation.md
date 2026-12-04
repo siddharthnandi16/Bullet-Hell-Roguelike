@@ -137,3 +137,71 @@ EndDrawing
 - Enemy bullet drawing, with a different colour from player bullets as the palette requires.
 - Screen drawing for the shop, map, pause, and results screens.
 - The `draw_player` function is referenced from `render/player_render.h`. It is not documented here because it was not written in this work.
+
+---
+
+## Update 2026-12-04: bullet rendering generalised by shape
+
+Bullet rendering now draws each bullet's shape and colour from its bullet type. The `BulletGraphic` struct and the texture option were removed. The sections above describe the first version. The changes below replace parts of it.
+
+### `draw_bullets` (updated)
+
+```cpp
+void draw_bullets(const BulletTracker& tracker, const Layout& layout,
+                  const std::map<std::string, Rgba>& palette);
+```
+
+Each bullet's shape comes from `bullet_type->shape`. Its colour comes from `bullet_type->color`, which is a palette name. The name is looked up in `palette` and converted to a raylib `Color`.
+
+Usage in `main.cpp`:
+
+```cpp
+draw_bullets(tracker, layout, db.palette);
+```
+
+### Shapes
+
+`draw_shape` is in an anonymous namespace in `bullet_render.cpp`. It takes a shape name, a centre, a length and width in screen pixels, a rotation in degrees, and a colour.
+
+| Shape | Drawn with | Rotates |
+|---|---|---|
+| `rect` | `DrawRectanglePro` | Yes |
+| `circle` | `DrawCircleV`, diameter = length | No |
+| `ring` | `DrawRing`, inner radius 60% of outer | No |
+| `triangle` | `DrawPoly`, 3 sides | Yes |
+| `hexagon` | `DrawPoly`, 6 sides | Yes |
+| `ellipse` | `DrawEllipse`, length by width | No |
+| `line` | `DrawLineEx` from one end to the other | Yes |
+
+An unknown shape name falls back to `rect`. The loader rejects unknown names, so the fallback should not be reached.
+
+Circles and ellipses do not rotate in this version. An ellipse's orientation needs a custom polygon or `DrawEllipseLines` with a rotation.
+
+### Size and minimum visibility
+
+Length and width are scaled by `layout.scale`. Each is at least 1 pixel, so small bullets stay visible.
+
+### Colour
+
+`to_color` converts an `Rgba` from the palette into a raylib `Color`. The palette lookup uses `palette.at(type.color)`, so an unknown palette name throws `std::out_of_range`. The loader should check palette names against `Data/palette.json`.
+
+### Constants
+
+`PI` and `DEG2RAD` are not defined in `bullet_render.cpp`. `raylib.h` defines both as macros, so a `constexpr` with either name fails to compile. The raylib `DEG2RAD` macro is used directly.
+
+Files that do not include `raylib.h` may keep their own constants, but they should use names that do not clash with raylib, such as `kPi` and `kDeg2Rad`.
+
+### Removed
+
+- `BulletGraphic` struct.
+- Texture drawing with `DrawTexturePro`.
+- The `color` field and the `texture` field on `BulletGraphic`.
+
+### Updated "Not yet implemented" list
+
+- Enemy drawing.
+- HUD contents.
+- Textures. A `"texture"` shape could look up a `Texture2D` by name when sprites are added.
+- Per-bullet colour within one type. Colour is per bullet type.
+- Enemy bullet drawing. Enemy bullets need their own tracker and palette colour. The second call to `draw_bullets` is the planned approach.
+- Shop, map, pause, and results screens.

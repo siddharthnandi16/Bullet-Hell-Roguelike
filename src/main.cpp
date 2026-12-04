@@ -50,14 +50,22 @@ void DrawHudFrame(const Layout& l) {
 // Returns the indices of the enemies that were hit this frame.
 //Commented out as it relies on as-yet unimplemented enemy storage vectpr
 /*
-std::vector<std::size_t> resolve_player_hits(BulletTracker& tracker,
-                                             const std::vector<Enemy>& enemies) {
+void resolve_player_hits(BulletTracker& tracker, std::vector<Enemy>& enemies) {
     std::vector<Circle> hitboxes;
     hitboxes.reserve(enemies.size());
     for (const Enemy& e : enemies) {
         hitboxes.push_back({e.x, e.y, e.radius});
     }
-    return tracker.collide(hitboxes);
+
+    for (const BulletHit& hit : tracker.collide(hitboxes)) {
+        enemies[hit.target].health -= static_cast<int>(hit.damage);
+    }
+
+    // Remove enemies that are at zero health or below.
+    enemies.erase(
+        std::remove_if(enemies.begin(), enemies.end(),
+                       [](const Enemy& e) { return e.health <= 0; }),
+        enemies.end());
 }
 */
 
@@ -71,9 +79,9 @@ int main() {
     Screen screen = Screen::Title;
     //Initialise data and player object
   ContentDatabase db = load_content_database("Data");
-  BulletTracker tracker(4096, kPlayW, kPlayH);
+  BulletTracker player_tracker(2048, kPlayW, kPlayH);
   //Later, hardcoded fighter_jet will be replaced by variable storing type of ship
-  Player player(db.ships.at("fighter_jet"), db.tuning.max_lives, tracker);
+  Player player(db.ships.at("fighter_jet"), db.tuning.max_lives, player_tracker);
   //Gives the player their ship's starting weapon
     const ShipDef& ship = db.ships.at(player.id());
     player.add_weapon(ship.starting_weapon, db);
@@ -99,8 +107,8 @@ int main() {
 
             player.update_shooting(IsKeyDown(KEY_SPACE));
             //Debug print to check number of bullets
-            DrawText(TextFormat("bullets: %d", (int)tracker.size()), 10, 10, 20, WHITE);
-            tracker.update(dt);
+            DrawText(TextFormat("bullets: %d", (int)player_tracker.size()), 10, 10, 20, WHITE);
+            player_tracker.update(dt);
         }
 
         BeginDrawing();
@@ -111,7 +119,7 @@ int main() {
             DrawPlayfieldFrame(layout);
             DrawHudFrame(layout);
             draw_player(player, layout);
-            draw_bullets(tracker, layout, BulletGraphic{});
+            draw_bullets(player_tracker, layout, db.palette);
         }
         EndDrawing();
     }
