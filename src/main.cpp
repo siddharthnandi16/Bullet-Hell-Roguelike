@@ -6,6 +6,8 @@
 #include "render/player_render.h"
 #include "render/layout.h"
 #include "render/bullet_render.h"
+#include "gameplay/enemy.h"
+#include "gameplay/wave_runner.h"
 
 enum class Screen { Title, Playing, Shop, Paused, Map_Screen };
 
@@ -46,28 +48,22 @@ void DrawHudFrame(const Layout& l) {
              { 80, 200, 255, 255 });                         // separator
 }
 //Helper functions group various function calls from other system
-// Builds hitboxes from the enemies and removes bullets that hit them.
-// Returns the indices of the enemies that were hit this frame.
-//Commented out as it relies on as-yet unimplemented enemy storage vectpr
-/*
+//Resolves damage to enemies done by player weapons
 void resolve_player_hits(BulletTracker& tracker, std::vector<Enemy>& enemies) {
     std::vector<Circle> hitboxes;
     hitboxes.reserve(enemies.size());
     for (const Enemy& e : enemies) {
-        hitboxes.push_back({e.x, e.y, e.radius});
+        // Assumed: circular hitbox with radius = half the enemy's width.
+        hitboxes.push_back({e.x(), e.y(), e.width() / 2.0f});
     }
 
     for (const BulletHit& hit : tracker.collide(hitboxes)) {
-        enemies[hit.target].health -= static_cast<int>(hit.damage);
+        // Bomb damage is not involved here, so from_bomb is false.
+        // Dead enemies are removed by update_enemies on the next tick.
+        enemies[hit.target].take_damage(static_cast<int>(hit.damage), false);
     }
-
-    // Remove enemies that are at zero health or below.
-    enemies.erase(
-        std::remove_if(enemies.begin(), enemies.end(),
-                       [](const Enemy& e) { return e.health <= 0; }),
-        enemies.end());
 }
-*/
+
 
 
 //Main gameloop, define all functions above it
@@ -85,7 +81,9 @@ int main() {
   //Gives the player their ship's starting weapon
     const ShipDef& ship = db.ships.at(player.id());
     player.add_weapon(ship.starting_weapon, db);
-
+    //Sets up wave runner
+    const WaveDef& wave = db.waves.at("placeholder"); //
+    WaveRunner runner(wave, db);
     while (!WindowShouldClose()) {
         const float dt = std::min(GetFrameTime(), 0.05f);
         const int winW = GetScreenWidth();
@@ -107,8 +105,21 @@ int main() {
 
             player.update_shooting(IsKeyDown(KEY_SPACE));
             //Debug print to check number of bullets
-            DrawText(TextFormat("bullets: %d", (int)player_tracker.size()), 10, 10, 20, WHITE);
+            //DrawText(TextFormat("bullets: %d", (int)player_tracker.size()), 10, 10, 20, WHITE);
             player_tracker.update(dt);
+            //Will hold code
+            ConditionContext world;  // fill in screen_exit, player_hit, etc.
+            runner.tick(world);
+            resolve_player_hits(player_tracker, runner.enemies());
+            // runner.shots() holds this frame's shots
+            if (runner.finished()) { /* Will hold code for moving to next wave */ }
+            //Enemy spawning and updating function, depends on as yet unbuilt wave system
+            /*
+            spawn_due_enemies(wave, wave_frame, db, cursor, enemies);
+            update_enemies(enemies, world, shots);
+            ++wave_frame;
+            */
+            
         }
 
         BeginDrawing();

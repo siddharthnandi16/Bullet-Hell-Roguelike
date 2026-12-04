@@ -52,7 +52,7 @@ struct SpawnDef {
     int start_frame = 0;
     int x = 0;
     int y = 0;
-    std::string script_json;  // parsed later by the behavior loader
+    std::string script;  // parsed later by the behavior loader
 };
 
 struct WaveDef {

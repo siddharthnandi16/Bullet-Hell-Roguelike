@@ -328,7 +328,7 @@ WaveDef parse_wave(const JsonNode& n, const ContentDatabase& db) {
                s.child("start_frame"), "must be at least 0 and below timeout_frames");
         sp.x = s.get_int("x");
         sp.y = s.get_int("y");
-        sp.script_json = s.get_raw("script");
+        sp.script = s.get_raw("script");
         w.spawns.push_back(std::move(sp));
     }
     return w;

@@ -1,9 +1,24 @@
 {
-  "id": "example_wave",
-  "difficulty": 2,
+  "id": "placeholder",
+  "difficulty": 1,
   "base_payout": 100,
-  "par_seconds": 45,
-  "timeout_frames": 1800,
+  "par_seconds": 30.0,
+  "timeout_frames": 3600,
   "tags": [],
-  "spawns": [ ]
+  "spawns": [
+    {
+      "enemy": "grunt",
+      "start_frame": 60,
+      "x": 10,
+      "y": 0,
+      "script": "move(down)"
+    },
+    {
+      "enemy": "grunt",
+      "start_frame": 120,
+      "x": 40,
+      "y": 0,
+      "script": "move(down), shoot"
+    }
+  ]
 }
