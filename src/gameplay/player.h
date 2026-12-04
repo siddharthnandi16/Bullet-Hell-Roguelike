@@ -6,9 +6,28 @@
 
 #include "content/ships.h"
 #include "data/content_database.h"
+#include "bullets.h"   
+#include <vector>
+
+// Runtime state for one equipped weapon. The pointers refer to entries in
+// ContentDatabase, which must outlive the player.
+struct WeaponSlot {
+    const WeaponDef* def;         // static data from weapons.json
+    const BulletTypeDef* bullet;  // resolved once in add_weapon
+    int level;                    // 1-based, indexes def->levels[level - 1]
+    int cooldown = 0;             // frames until this weapon can fire again
+};
 class Player{
     public:
-explicit Player(const ShipDef& ship, int max_lives);
+ explicit Player(const ShipDef& ship, int max_lives, BulletTracker& tracker);
+
+    // Looks up the weapon and its bullet type by id, then adds a slot for it.
+    void add_weapon(const std::string& weapon_id, const ContentDatabase& db);
+
+    // Call once per frame. Every weapon whose cooldown is ready fires.
+    void update_shooting(bool fire_held);
+
+    void set_aim(double deg) { aim_deg_ = deg; }
 void move(double dx, double dy, double dt, double min_x, double max_x, double min_y, double max_y);
 double x() const;
 double y() const;
@@ -16,10 +35,12 @@ int get_width() const;
 int get_height() const;
 int get_current_lives() const;
 void compute_current_speed(bool diagonal, bool slow_mode);
+const std::string& id() const { return id_; }
     private:
+    void fire(const WeaponDef& weapon, const BulletTypeDef& bullet, int level);
 double x_pos;
 double y_pos;
-std::string id;
+std::string id_;
 int width;
 int height;
 double max_speed;
@@ -39,5 +60,8 @@ int lives_lost_total; //Measures lives lost across a whole run
 int lives_lost_stage; //Measures lives lost in the current stage
 int lives_lost_wave; //Measures lives lost in the current wave
 std::string special_rules;
+  std::vector<WeaponSlot> weapons_;
+    BulletTracker& tracker_;
+    double aim_deg_ = -90.0;   // forward = up, 0 = right
 };
 #endif  // SRC_GAMEPLAY_PLAYER_H_

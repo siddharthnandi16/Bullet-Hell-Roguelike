@@ -1,0 +1,58 @@
+#include "play_state.h"
+#include "enemy_fire.h"
+#include "render/layout.h"
+#include <vector>
+
+namespace {
+
+// Resolves damage from player bullets to enemies.
+void resolve_player_hits(BulletTracker& tracker, std::vector<Enemy>& enemies) {
+    std::vector<Circle> hitboxes;
+    hitboxes.reserve(enemies.size());
+    for (const Enemy& e : enemies) {
+        // Assumed: circular hitbox with radius = half the enemy's width.
+        hitboxes.push_back({e.x(), e.y(), e.width() / 2.0f});
+    }
+
+    for (const BulletHit& hit : tracker.collide(hitboxes)) {
+        // Bomb damage is not involved here, so from_bomb is false.
+        // Dead enemies are removed by update_enemies on the next tick.
+        enemies[hit.target].take_damage(static_cast<int>(hit.damage), false);
+    }
+}
+
+}  // namespace
+
+PlayState::PlayState(const ContentDatabase& db_in, const std::string& wave_id)
+    : db(db_in),
+      player_tracker(2048, kPlayW, kPlayH),
+      enemy_tracker(2048, kPlayW, kPlayH),
+      // Placeholder: the ship is hardcoded until ship selection exists.
+      player(db.ships.at("fighter_jet"), db.tuning.max_lives, player_tracker),
+      wave(db.waves.at(wave_id), db) {
+    const ShipDef& ship = db.ships.at(player.id());
+    player.add_weapon(ship.starting_weapon, db);
+}
+
+void update_playing(PlayState& s, const PlayerInput& input, double dt) {
+    // Player: speed, movement, and firing.
+    s.player.compute_current_speed(input.moving_diagonally, input.slow_mode);
+    s.player.move(input.dx, input.dy, dt, 0.0, kPlayW, 0.0, kPlayH);
+    s.player.update_shooting(input.fire_held);
+
+    // Wave: spawn, update enemies, and record their shots.
+    ConditionContext world;
+    world.player_x = static_cast<float>(s.player.x());
+    world.player_y = static_cast<float>(s.player.y());
+    world.playfield_bottom = static_cast<float>(kPlayH);
+    s.wave.tick(world);
+
+    // Shots become enemy bullets, then all bullets move.
+    spawn_enemy_bullets(s.wave.shots(), s.db, s.enemy_tracker);
+    s.player_tracker.update(dt);
+    s.enemy_tracker.update(dt);
+
+    // Collisions.
+    resolve_player_hits(s.player_tracker, s.wave.enemies());
+    // Enemy bullets vs. player hitbox goes here.
+}

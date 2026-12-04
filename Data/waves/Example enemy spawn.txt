@@ -1,0 +1,7 @@
+  {
+      "enemy": "scout_drone",
+      "start_frame": 60,
+      "x": 10,
+      "y": 0,
+      "script": ""
+    }

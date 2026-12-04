@@ -1,10 +1,11 @@
 #include "data/content_database.h"
-
 #include "data/json_loader.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <set>
+#include<string>
 
 namespace fs = std::filesystem;
 
@@ -44,13 +45,20 @@ Offset parse_offset(const JsonNode& n) {
     return Offset{n.get_int("offset_x"), n.get_int("offset_y")};
 }
 
-std::vector<std::string> parse_glyph(const JsonNode& g, int width, int height) {
+std::vector<std::string> parse_glyph(const JsonNode& g) {
     std::vector<std::string> rows;
     for (const JsonNode& r : g.items()) rows.push_back(r.as_string());
-    ensure(static_cast<int>(rows.size()) == height, g, "glyph needs one row per height");
-    for (const std::string& row : rows)
-        ensure(static_cast<int>(row.size()) == width, g,
-               "every glyph row must be exactly width characters");
+    ensure(!rows.empty(), g, "glyph needs at least one row");
+
+    const std::size_t cols = rows.front().size();
+    ensure(cols > 0, g, "glyph rows cannot be empty");
+
+    for (const std::string& row : rows) {
+        ensure(row.size() == cols, g, "every glyph row must be the same length");
+        for (char ch : row)
+            ensure(ch >= 0x20 && ch <= 0x7E, g,
+                   "each glyph cell must be one printable ASCII character");
+    }
     return rows;
 }
 
@@ -102,7 +110,7 @@ std::map<std::string, Rgba> parse_palette(const JsonNode& n) {
 
 BulletTypeDef parse_bullet_type(const JsonNode& n, const ContentDatabase& db) {
     n.require_only({"id", "width", "height", "base_speed", "damage",
-                    "glyph", "color", "tags", "children", "script"});
+                     "color", "tags", "children", "script", "shape"});
     BulletTypeDef b;
     b.id = n.get_string("id");
     b.width = n.get_int("width");
@@ -112,9 +120,9 @@ BulletTypeDef parse_bullet_type(const JsonNode& n, const ContentDatabase& db) {
     ensure(b.base_speed > 0.0, n.child("base_speed"), "must be positive");
     b.damage = n.get_int("damage");
     ensure(b.damage >= 0, n.child("damage"), "must be 0 or more");
-    b.glyph = parse_glyph(n.child("glyph"), b.width, b.height);
     b.color = n.get_string("color");
     require_ref(db.palette, n, b.color, "palette color");
+    b.shape = n.get_string("shape");
     b.tags = optional_strings(n, "tags");
     b.children = optional_strings(n, "children");
     b.script_json = n.get_raw("script");
@@ -200,7 +208,7 @@ EnemyDef parse_enemy(const JsonNode& n, const ContentDatabase& db) {
     ensure(e.max_health > 0, n.child("max_health"), "must be positive");
     e.weapons = n.get_strings("weapons");
     for (const std::string& w : e.weapons) require_ref(db.weapons, n, w, "weapon");
-    e.glyph = parse_glyph(n.child("glyph"), e.width, e.height);
+    e.glyph = parse_glyph(n.child("glyph"));
     e.color = n.get_string("color");
     require_ref(db.palette, n, e.color, "palette color");
     e.contact_damage = n.get_int("contact_damage");
@@ -304,7 +312,7 @@ UpgradeDef parse_upgrade(const JsonNode& n, const ContentDatabase& db) {
 
 WaveDef parse_wave(const JsonNode& n, const ContentDatabase& db) {
     n.require_only({"id", "difficulty", "base_payout", "par_seconds",
-                    "timeout_frames", "tags", "spawns"});
+                    "timeout_frames", "tags", "spawns" });
     WaveDef w;
     w.id = n.get_string("id");
     w.difficulty = n.get_int("difficulty");
@@ -318,7 +326,7 @@ WaveDef parse_wave(const JsonNode& n, const ContentDatabase& db) {
     w.tags = optional_strings(n, "tags");
 
     for (const JsonNode& s : n.get_array("spawns")) {
-        s.require_only({"enemy", "start_frame", "x", "y", "script"});
+        s.require_only({"enemy", "start_frame", "x", "y", "script", "end_behavior"});
         SpawnDef sp;
         sp.enemy = s.get_string("enemy");
         require_ref(db.enemies, s, sp.enemy, "enemy");
@@ -327,7 +335,8 @@ WaveDef parse_wave(const JsonNode& n, const ContentDatabase& db) {
                s.child("start_frame"), "must be at least 0 and below timeout_frames");
         sp.x = s.get_int("x");
         sp.y = s.get_int("y");
-        sp.script_json = s.get_raw("script");
+        sp.script = s.get_string("script");
+        sp.end_behavior = s.get_string("end_behavior");
         w.spawns.push_back(std::move(sp));
     }
     return w;
@@ -340,7 +349,28 @@ void check_bullet_children(const ContentDatabase& db) {
                 throw DataError("bullet_types.json: bullet '" + id +
                                 "' has unknown child '" + child + "'");
 }
+namespace {
+// Must match the shapes handled in draw_shape (bullet_render.cpp).
+const std::set<std::string>& allowed_bullet_shapes() {
+    static const std::set<std::string> shapes = {
+        "rect", "circle", "ring", "triangle", "hexagon", "ellipse", "line"
+    };
+    return shapes;
+}
 
+bool is_allowed_bullet_shape(const std::string& shape) {
+    return allowed_bullet_shapes().count(shape) > 0;
+}
+
+void validate_bullet_shapes(const std::map<std::string, BulletTypeDef>& types) {
+    for (const auto& [id, type] : types) {
+        if (!is_allowed_bullet_shape(type.shape)) {
+            throw DataError("bullet_types.json: bullet '" + id +
+                            "' has unknown shape '" + type.shape + "'");
+        }
+    }
+}
+} // namespace
 template <typename T, typename Parse>
 void load_table(const std::string& path, const char* key,
                 std::map<std::string, T>& table, Parse parse) {
@@ -373,6 +403,7 @@ ContentDatabase load_content_database(const std::string& dir) {
 
     load_table(dir + "/bullet_types.json", "bullets", db.bullet_types,
                [&](const JsonNode& n) { return parse_bullet_type(n, db); });
+    validate_bullet_shapes(db.bullet_types);
     check_bullet_children(db);
 
     load_table(dir + "/weapons.json", "weapons", db.weapons,

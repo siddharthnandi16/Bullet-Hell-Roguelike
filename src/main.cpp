@@ -1,10 +1,15 @@
 // main.cpp
 #include "raylib.h"
 #include "data/content_database.h"
-#include "gameplay/player.h"
 #include "platform/input.h"
 #include "render/player_render.h"
 #include "render/layout.h"
+#include "render/bullet_render.h"
+#include "render/enemy_render.h"
+#include "gameplay/play_state.h"
+
+#include <algorithm>
+#include <optional>
 
 enum class Screen { Title, Playing, Shop, Paused, Map_Screen };
 
@@ -35,59 +40,71 @@ void DrawTitle(int winW, int winH, Rectangle button, bool hovered) {
 }
 
 void DrawPlayfieldFrame(const Layout& l) {
-    DrawRectangleRec(l.play, { 0, 0, 0, 255 });          // playfield background
+    DrawRectangleRec(l.play, { 0, 0, 0, 255 });                // playfield background
     DrawRectangleLinesEx(l.play, 2.0f, { 80, 200, 255, 255 }); // border
 }
 
 void DrawHudFrame(const Layout& l) {
-    DrawRectangleRec(l.hud, { 20, 20, 30, 255 });            // HUD background, empty for now
+    DrawRectangleRec(l.hud, { 20, 20, 30, 255 });              // HUD background, empty for now
     DrawLine((int)l.hud.x, 0, (int)l.hud.x, (int)l.hud.height,
-             { 80, 200, 255, 255 });                         // separator
+             { 80, 200, 255, 255 });                           // separator
 }
 
-//Main gameloop, define all functions above it
 int main() {
     InitWindow(858, 721, "Bullet-Hell Roguelike");
     SetWindowState(FLAG_WINDOW_RESIZABLE);
     SetTargetFPS(60);
 
     Screen screen = Screen::Title;
-    //Initialise data and player object
-  ContentDatabase db = load_content_database("Data");
-  Player player(db.ships.at("fighter_jet"), db.tuning.max_lives);
-  //Main gameloop
-    while (!WindowShouldClose()) {
-        int winW = GetScreenWidth();
-        int winH = GetScreenHeight();
-        Rectangle button = StartButtonRect(winW, winH);
-        bool hovered = CheckCollisionPointRec(GetMousePosition(), button);
+    ContentDatabase db = load_content_database("Data");
 
-        // Title screen function calls go here
+    // Created when a run starts, so each run begins from fresh state.
+    std::optional<PlayState> play;
+
+    while (!WindowShouldClose()) {
+        const float dt = std::min(GetFrameTime(), 0.05f);
+        const int winW = GetScreenWidth();
+        const int winH = GetScreenHeight();
+        const Layout layout = ComputeLayout(winW, winH);
+        const Rectangle button = StartButtonRect(winW, winH);
+        const bool hovered = CheckCollisionPointRec(GetMousePosition(), button);
+
         if (screen == Screen::Title) {
-            bool clicked = hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+            const bool clicked = hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
             if (IsKeyPressed(KEY_ENTER) || clicked) {
+                play.emplace(db, "placeholder");
                 screen = Screen::Playing;
             }
+        } else if (screen == Screen::Playing) {
+            const Direction dir = read_direction();
+
+            PlayerInput input;
+            input.dx = dir.dx;
+            input.dy = dir.dy;
+            input.moving_diagonally = dir.moving_diagonally;
+            input.slow_mode = dir.slow_mode;
+            input.fire_held = IsKeyDown(KEY_SPACE);
+
+            update_playing(*play, input, dt);
+
+            if (play->wave.finished()) { /* Will hold code for moving to the next wave */ }
         }
-    //Game logic function calls go here
-    
-        Direction dir = read_direction();
-        player.move(dir.dx, dir.dy, std::min(GetFrameTime(), 0.05f), 0, kPlayW,0,kPlayH);
-        player.compute_current_speed(dir.moving_diagonally, dir.slow_mode);
-    //Drawing function calls go here
+
         BeginDrawing();
+        ClearBackground(BLACK);
         if (screen == Screen::Title) {
             DrawTitle(winW, winH, button, hovered);
-        } else {
-            Layout l = ComputeLayout(winW, winH);
-            ClearBackground(BLACK);
-            DrawPlayfieldFrame(l);
-            DrawHudFrame(l);
-            draw_player(player, l);
+        } else if (play) {
+            DrawPlayfieldFrame(layout);
+            DrawHudFrame(layout);
+            draw_player(play->player, layout);
+            draw_bullets(play->player_tracker, layout, db.palette);
+            draw_bullets(play->enemy_tracker, layout, db.palette);
+            draw_enemies(play->wave.enemies(), layout);
         }
         EndDrawing();
     }
-
+    unload_enemy_textures();
     CloseWindow();
     return 0;
 }
