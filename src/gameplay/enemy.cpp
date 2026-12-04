@@ -24,7 +24,9 @@ Enemy::Enemy(const EnemyDef& def, const ContentDatabase& db,
       script_(std::move(script)),
       x_(x),
       y_(y),
-      health_(def.max_health) {
+      health_(def.max_health),
+       glyph_(def.glyph),
+      texture_path_(def.texture_path)  {
     if (def.max_health <= 0) {
         throw DataError("enemy '" + def.id + "' has non-positive max_health");
     }

@@ -40,6 +40,7 @@ struct EnemyDef {
     int max_health = 0;
     std::vector<std::string> weapons;
     std::vector<std::string> glyph;
+    std::string texture_path = "";
     std::string color;
     int contact_damage = 0;
     bool bomb_immune = false;

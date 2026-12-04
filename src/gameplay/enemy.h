@@ -34,7 +34,6 @@ public:
 
     const std::string& id() const { return def_->id; }
     const std::vector<std::string>& tags() const { return def_->tags; }
-    const std::vector<std::string>& glyph() const { return def_->glyph; }
     const Rgba& color() const { return *color_; }
 
     float x() const { return x_; }
@@ -43,6 +42,12 @@ public:
     int height() const { return def_->height; }
     int health() const { return health_; }
     int max_health() const { return def_->max_health; }
+
+    const std::vector<std::string>& glyph() const { return glyph_; }
+    void set_glyph(std::vector<std::string> glyph) { glyph_ = std::move(glyph); }
+
+    // File path to the enemy's texture. Empty means no texture; draw the glyph instead.
+    const std::string& texture_path() const { return texture_path_; }
 
 private:
     struct WeaponSlot {
@@ -62,6 +67,8 @@ private:
     float y_;
     int health_;
     bool despawn_ = false;
+     std::vector<std::string> glyph_;   // per-instance copy, so scripts can change it
+    std::string texture_path_;         // path only; gameplay code does not load textures
 };
 
 void update_enemies(std::vector<Enemy>& enemies,

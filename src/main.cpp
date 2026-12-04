@@ -8,6 +8,7 @@
 #include "render/bullet_render.h"
 #include "gameplay/enemy.h"
 #include "gameplay/wave_runner.h"
+#include "render/enemy_render.h"
 
 enum class Screen { Title, Playing, Shop, Paused, Map_Screen };
 
@@ -131,6 +132,7 @@ int main() {
             DrawHudFrame(layout);
             draw_player(player, layout);
             draw_bullets(player_tracker, layout, db.palette);
+            draw_enemies(runner.enemies(), layout);
         }
         EndDrawing();
     }
