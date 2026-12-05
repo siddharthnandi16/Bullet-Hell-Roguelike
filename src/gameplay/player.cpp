@@ -117,3 +117,7 @@ int Player::get_width() const {
 int Player::get_height() const {
     return height;
 }
+
+int Player::get_current_lives() const{
+return current_lives;
+}

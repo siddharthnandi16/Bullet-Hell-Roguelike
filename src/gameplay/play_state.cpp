@@ -1,6 +1,7 @@
 #include "play_state.h"
 #include "enemy_fire.h"
 #include "render/layout.h"
+#include "gameplay/player.h"
 #include <vector>
 
 namespace {
@@ -20,8 +21,30 @@ void resolve_player_hits(BulletTracker& tracker, std::vector<Enemy>& enemies) {
         enemies[hit.target].take_damage(static_cast<int>(hit.damage), false);
     }
 }
+// Enemy bullets live in their own BulletTracker, so every bullet it holds can hit the player.
+// Returns true if the player was hit this frame.
+bool resolve_enemy_hits(BulletTracker& enemy_bullets, Player& player) {
+    if (player.is_dead()) {
+        return false;
+    }
 
-}  // namespace
+    const std::vector<Circle> targets{
+        Circle{player.x(), player.y(), player.hitbox_radius()}
+    };
+
+    // collide() removes each bullet that hits, so no remove call is needed here.
+    const std::vector<BulletHit> hits = enemy_bullets.collide(targets);
+    if (hits.empty()) {
+        return false;
+    }
+
+    // Several bullets can hit in one frame, but the player loses only one life per frame.
+    player.take_hit();
+     std::printf("[debug] player lost a life: %d remaining\n", player.get_current_lives());
+    return true;
+}
+}
+
 
 PlayState::PlayState(const ContentDatabase& db_in, const std::string& wave_id)
     : db(db_in),
@@ -54,5 +77,6 @@ void update_playing(PlayState& s, const PlayerInput& input, double dt) {
 
     // Collisions.
     resolve_player_hits(s.player_tracker, s.wave.enemies());
+    resolve_enemy_hits(s.enemy_tracker, s.player);
     // Enemy bullets vs. player hitbox goes here.
 }
