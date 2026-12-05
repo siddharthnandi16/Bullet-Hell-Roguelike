@@ -36,6 +36,13 @@ int get_height() const;
 int get_current_lives() const;
 void compute_current_speed(bool diagonal, bool slow_mode);
 const std::string& id() const { return id_; }
+void take_hit() {
+        if (current_lives > 0) {
+            --current_lives;
+        }
+    }
+    float hitbox_radius() const { return hitbox_radius_; };
+    bool is_dead() const { return current_lives <= 0; };
     private:
     void fire(const WeaponDef& weapon, const BulletTypeDef& bullet, int level);
 double x_pos;
@@ -63,5 +70,6 @@ std::string special_rules;
   std::vector<WeaponSlot> weapons_;
     BulletTracker& tracker_;
     double aim_deg_ = -90.0;   // forward = up, 0 = right
+    float hitbox_radius_ = 0.5f;
 };
 #endif  // SRC_GAMEPLAY_PLAYER_H_
