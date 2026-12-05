@@ -3,6 +3,7 @@
 #include "gameplay/bullets.h"
 #include "gameplay/player.h"
 #include "wave_runner.h"
+#include "gameplay/pattern_runtime.h"
 
 #include <string>
 
@@ -22,6 +23,7 @@ struct PlayState {
     const ContentDatabase& db;
     BulletTracker player_tracker;
     BulletTracker enemy_tracker;
+    PatternRuntime patterns{100};   // placeholder cap; move to tuning.json later
     Player player;
     WaveRunner wave;
 };

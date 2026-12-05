@@ -1,11 +1,18 @@
 #include "data/content_database.h"
 #include "data/json_loader.h"
+#include "gameplay/patterns.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <map>
+#include <optional>
 #include <set>
-#include<string>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -36,8 +43,8 @@ std::vector<std::string> optional_strings(const JsonNode& n, const char* key) {
 }
 
 void check_aim(const std::string& aim, const JsonNode& at) {
-    ensure(aim == "fixed" || aim == "at_player" || aim == "facing", at,
-           "aim must be fixed, at_player, or facing");
+    ensure(aim == "fixed" || aim == "at_target" || aim == "tracking", at,
+           "aim must be fixed, at_target, or tracking");
 }
 
 Offset parse_offset(const JsonNode& n) {
@@ -64,8 +71,9 @@ std::vector<std::string> parse_glyph(const JsonNode& g) {
 
 TuningDef parse_tuning(const JsonNode& n) {
     n.require_only({"continues", "bombs_start", "bombs_max", "lives_penalty",
-                    "multiplier_min", "multiplier_max", "shop_size", 
-                    "max_bullets", "speed_floor_ratio", "max_lives"});
+                    "multiplier_min", "multiplier_max", "shop_size",
+                    "max_bullets", "speed_floor_ratio", "max_lives",
+                    "max_pattern_levels"});
     TuningDef t;
     t.continues = n.get_int("continues");
     t.bombs_start = n.get_int("bombs_start");
@@ -77,6 +85,7 @@ TuningDef parse_tuning(const JsonNode& n) {
     t.max_bullets = n.get_int("max_bullets");
     t.speed_floor_ratio = n.get_number("speed_floor_ratio");
     t.max_lives = n.get_int("max_lives");
+    t.max_pattern_levels = n.get_int("max_pattern_levels");
 
     ensure(t.continues >= 0, n.child("continues"), "must be 0 or more");
     ensure(t.bombs_start >= 0 && t.bombs_start <= t.bombs_max, n,
@@ -88,6 +97,7 @@ TuningDef parse_tuning(const JsonNode& n) {
     ensure(t.max_bullets >= 1, n.child("max_bullets"), "must be at least 1");
     ensure(t.speed_floor_ratio > 1.0, n.child("speed_floor_ratio"),
            "must be greater than 1.0, so the floor comes after par");
+    ensure(t.max_pattern_levels >= 1, n.child("max_pattern_levels"), "must be at least 1");
     return t;
 }
 
@@ -110,7 +120,7 @@ std::map<std::string, Rgba> parse_palette(const JsonNode& n) {
 
 BulletTypeDef parse_bullet_type(const JsonNode& n, const ContentDatabase& db) {
     n.require_only({"id", "width", "height", "base_speed", "damage",
-                     "color", "tags", "children", "script", "shape"});
+                    "color", "tags", "children", "script", "shape"});
     BulletTypeDef b;
     b.id = n.get_string("id");
     b.width = n.get_int("width");
@@ -156,44 +166,244 @@ WeaponDef parse_weapon(const JsonNode& n, const ContentDatabase& db) {
     return w;
 }
 
+// ---- Pattern call syntax ----
+
+struct ParsedCall {
+    std::string name;
+    bool has_args = false;                     // true if written with parentheses
+    std::map<std::string, float> keywords;     // "10radius" -> radius = 10
+    std::optional<double> duration_seconds;    // "5s duration"
+    std::vector<std::string> bare;             // identifiers with no number
+};
+
+[[noreturn]] void call_error(const JsonNode& at, const std::string& message) {
+    throw DataError(at.where() + ": " + message);
+}
+
+bool starts_ident(char c) { return std::isalpha(static_cast<unsigned char>(c)) || c == '_'; }
+bool continues_ident(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
+bool starts_number(char c) { return std::isdigit(static_cast<unsigned char>(c)) || c == '-' || c == '.'; }
+
+ParsedCall parse_call(const std::string& text, const JsonNode& at) {
+    ParsedCall call;
+    std::size_t i = 0;
+    const std::size_t end = text.size();
+
+    auto skip_spaces = [&] { while (i < end && text[i] == ' ') ++i; };
+    auto read_ident = [&]() {
+        const std::size_t start = i;
+        if (i < end && starts_ident(text[i])) {
+            ++i;
+            while (i < end && continues_ident(text[i])) ++i;
+        }
+        return text.substr(start, i - start);
+    };
+
+    skip_spaces();
+    call.name = read_ident();
+    if (call.name.empty()) call_error(at, "call needs a shape or pattern name");
+    skip_spaces();
+    if (i == end) return call;
+
+    if (text[i] != '(') call_error(at, "expected '(' after '" + call.name + "'");
+    ++i;
+    call.has_args = true;
+
+    skip_spaces();
+    while (i < end && text[i] != ')') {
+        if (starts_number(text[i])) {
+            const std::size_t start = i;
+            if (text[i] == '-') ++i;
+            while (i < end && (std::isdigit(static_cast<unsigned char>(text[i])) || text[i] == '.')) ++i;
+            double value = 0.0;
+            try {
+                value = std::stod(text.substr(start, i - start));
+            } catch (const std::logic_error&) {
+                call_error(at, "bad number in call");
+            }
+
+            skip_spaces();
+            std::string keyword = read_ident();
+            bool seconds = false;
+            if (keyword == "s") {
+                seconds = true;
+                skip_spaces();
+                keyword = read_ident();
+            }
+            if (keyword.empty())
+                call_error(at, "a number needs a parameter name, e.g. 10radius or 5s duration");
+
+            if (keyword == "duration") {
+                if (!seconds) call_error(at, "duration needs seconds, e.g. 5s duration");
+                if (call.duration_seconds) call_error(at, "duration given twice");
+                call.duration_seconds = value;
+            } else {
+                if (seconds) call_error(at, "only duration takes seconds");
+                if (call.keywords.count(keyword))
+                    call_error(at, "parameter '" + keyword + "' given twice");
+                call.keywords[keyword] = static_cast<float>(value);
+            }
+        } else if (starts_ident(text[i])) {
+            call.bare.push_back(read_ident());
+        } else {
+            call_error(at, "expected a number or a name in call");
+        }
+
+        skip_spaces();
+        if (i < end && text[i] == ',') {
+            ++i;
+            skip_spaces();
+            if (i < end && text[i] == ')') call_error(at, "trailing comma in call");
+        } else if (!(i < end && text[i] == ')')) {
+            call_error(at, "expected ',' or ')' in call");
+        }
+    }
+
+    if (i == end) call_error(at, "missing ')' in call");
+    ++i;  // consume ')'
+    skip_spaces();
+    if (i != end) call_error(at, "unexpected text after call");
+    return call;
+}
+// Like ensure, but names the key without looking it up unless the check fails.
+void ensure_key(bool ok, const JsonNode& parent, const char* key, const std::string& message) {
+    if (!ok) throw DataError(parent.where() + "." + key + ": " + message);
+}
+
+PatternLayer parse_layer(const JsonNode& l, const ContentDatabase& db) {
+    l.require_only({"call", "start_delay_frames", "origin", "aim", "rotate_deg",
+                    "mirror_x", "mirror_y", "speed_scale", "repeat", "interval_frames"});
+    PatternLayer layer;
+
+    const JsonNode call_node = l.child("call");
+    const ParsedCall call = parse_call(l.get_string("call"), call_node);
+    layer.name = call.name;
+
+    if (call.duration_seconds) {
+        const long frames = std::lround(*call.duration_seconds * 60.0);
+        if (frames < 1) call_error(call_node, "duration must be at least one frame");
+        layer.duration_frames = static_cast<int>(frames);
+    }
+
+    if (const Primitive* prim = find_primitive(call.name)) {
+        if (!call.has_args)
+            call_error(call_node, "shape '" + call.name +
+                       "' needs arguments, e.g. ring(10radius, basic_pellet)");
+        if (prim->requires_duration() && !call.duration_seconds)
+            call_error(call_node, "shape '" + call.name + "' needs a duration, e.g. 5s duration");
+        if (call.bare.size() != 1)
+            call_error(call_node, "a shape needs exactly one bullet type");
+
+        layer.bullet_type = call.bare.front();
+        require_ref(db.bullet_types, call_node, layer.bullet_type, "bullet type");
+        layer.overrides = call.keywords;
+        try {
+            resolve_params(*prim, layer.overrides);   // checks parameter names and ranges
+        } catch (const DataError& e) {
+            call_error(call_node, e.what());
+        }
+    } else {
+        layer.is_pattern_ref = true;   // checked after all patterns are loaded
+        if (call.has_args || !call.bare.empty() || !call.keywords.empty() || call.duration_seconds)
+            call_error(call_node,
+                       "'" + call.name + "' is a pattern and takes no arguments or duration");
+    }
+
+    layer.start_delay_frames = l.has("start_delay_frames") ? l.get_int("start_delay_frames") : 0;
+    ensure_key(layer.start_delay_frames >= 0, l, "start_delay_frames", "must be 0 or more");
+
+    layer.origin = l.has("origin") ? parse_offset(l.child("origin")) : Offset{};
+
+    if (l.has("aim")) {
+        layer.aim = l.get_string("aim");
+        check_aim(*layer.aim, l.child("aim"));
+    }
+
+    layer.rotate_deg = l.has("rotate_deg") ? l.get_number("rotate_deg") : 0.0;
+    layer.mirror_x = l.has("mirror_x") ? l.get_bool("mirror_x") : false;
+    layer.mirror_y = l.has("mirror_y") ? l.get_bool("mirror_y") : false;
+
+    layer.speed_scale = l.has("speed_scale") ? l.get_number("speed_scale") : 1.0;
+    ensure_key(layer.speed_scale > 0.0, l, "speed_scale", "must be positive");
+
+    layer.repeat = l.has("repeat") ? l.get_int("repeat") : 1;
+    ensure_key(layer.repeat >= 1, l, "repeat", "must be at least 1");
+
+    layer.interval_frames = l.has("interval_frames") ? l.get_int("interval_frames") : 0;
+    ensure_key(layer.interval_frames >= 0, l, "interval_frames", "must be 0 or more");
+    ensure(layer.repeat == 1 || layer.interval_frames > 0, l,
+           "a layer that repeats needs interval_frames above 0");
+
+    return layer;
+}
+
+const std::set<std::string>& known_pattern_tags() {
+    static const std::set<std::string> tags;   // empty until tag behaviours are implemented
+    return tags;
+}
+
 PatternDef parse_pattern(const JsonNode& n, const ContentDatabase& db) {
-    n.require_only({"id", "origin", "aim", "aim_angle_deg", "duration_frames",
-                    "emission_interval_frames", "repeat", "tags", "layers"});
+    n.require_only({"id", "origin", "aim", "tags", "layers"});
     PatternDef p;
     p.id = n.get_string("id");
-    p.origin = parse_offset(n.child("origin"));
-    p.aim = n.get_string("aim");
-    check_aim(p.aim, n.child("aim"));
-    p.aim_angle_deg = n.get_number("aim_angle_deg");
-    p.duration_frames = n.get_int("duration_frames");
-    ensure(p.duration_frames > 0, n.child("duration_frames"), "must be positive");
-    p.emission_interval_frames = n.get_int("emission_interval_frames");
-    ensure(p.emission_interval_frames > 0 && p.emission_interval_frames <= p.duration_frames,
-           n.child("emission_interval_frames"), "must be positive and no longer than duration");
-    p.repeat = n.get_int("repeat");
-    ensure(p.repeat >= 1, n.child("repeat"), "must be at least 1");
-    p.tags = optional_strings(n, "tags");
+    p.where = n.where();
+    p.origin = n.has("origin") ? parse_offset(n.child("origin")) : Offset{};
 
-    for (const JsonNode& l : n.get_array("layers")) {
-        l.require_only({"shape", "start_delay_frames", "bullet_type", "overrides", "origin", "aim"});
-        PatternLayer layer;
-        layer.shape = l.get_string("shape");  // shape names are checked once the shape registry exists
-        layer.start_delay_frames = l.get_int("start_delay_frames");
-        ensure(layer.start_delay_frames >= 0, l.child("start_delay_frames"), "must be 0 or more");
-        layer.bullet_type = l.get_string("bullet_type");
-        require_ref(db.bullet_types, l, layer.bullet_type, "bullet type");
-        layer.origin = l.has("origin") ? parse_offset(l.child("origin")) : Offset{};
-        if (l.has("aim")) {
-            layer.aim = l.get_string("aim");
-            check_aim(layer.aim, l.child("aim"));
-        }
-        if (l.has("overrides"))
-            for (const auto& [name, value] : l.child("overrides").members())
-                layer.overrides[name] = value.as_number();
-        p.layers.push_back(std::move(layer));
+    if (n.has("aim")) {
+        p.aim = n.get_string("aim");
+        check_aim(p.aim, n.child("aim"));
     }
+
+    p.tags = optional_strings(n, "tags");
+    for (const std::string& tag : p.tags)
+        ensure(known_pattern_tags().count(tag) > 0, n, "unknown tag '" + tag + "'");
+
+    for (const JsonNode& l : n.get_array("layers")) p.layers.push_back(parse_layer(l, db));
     ensure(!p.layers.empty(), n.child("layers"), "needs at least one layer");
     return p;
+}
+
+// ---- Pattern reference resolution (runs after all patterns are parsed) ----
+
+void resolve_pattern(const std::string& id, std::map<std::string, PatternDef>& pats,
+                     std::set<std::string>& done, std::vector<std::string>& path,
+                     int max_levels) {
+    if (done.count(id)) return;
+    if (std::find(path.begin(), path.end(), id) != path.end())
+        throw DataError(pats.at(id).where + ": pattern '" + id + "' refers back to itself");
+
+    path.push_back(id);
+    PatternDef& p = pats.at(id);
+    int duration = 0;
+    int levels = 1;
+
+    for (PatternLayer& layer : p.layers) {
+        int unit = 0;
+        if (layer.is_pattern_ref) {
+            auto child = pats.find(layer.name);
+            if (child == pats.end())
+                throw DataError(p.where + ": unknown shape or pattern '" + layer.name + "'");
+            resolve_pattern(layer.name, pats, done, path, max_levels);
+            unit = child->second.duration_frames;
+            levels = std::max(levels, 1 + child->second.nesting_levels);
+        } else {
+            // Shapes that require a duration were checked in parse_layer.
+            // Instant shapes are 1 frame long unless the layer gives a duration.
+            unit = layer.duration_frames ? *layer.duration_frames : 1;
+        }
+
+        layer.length_frames = (layer.repeat - 1) * layer.interval_frames + unit;
+        duration = std::max(duration, layer.start_delay_frames + layer.length_frames);
+    }
+
+    if (levels > max_levels)
+        throw DataError(p.where + ": pattern '" + id + "' nests " + std::to_string(levels) +
+                        " levels; the limit is " + std::to_string(max_levels));
+
+    p.duration_frames = duration;
+    p.nesting_levels = levels;
+    path.pop_back();
+    done.insert(id);
 }
 
 EnemyDef parse_enemy(const JsonNode& n, const ContentDatabase& db) {
@@ -312,7 +522,7 @@ UpgradeDef parse_upgrade(const JsonNode& n, const ContentDatabase& db) {
 
 WaveDef parse_wave(const JsonNode& n, const ContentDatabase& db) {
     n.require_only({"id", "difficulty", "base_payout", "par_seconds",
-                    "timeout_frames", "tags", "spawns" });
+                    "timeout_frames", "tags", "spawns"});
     WaveDef w;
     w.id = n.get_string("id");
     w.difficulty = n.get_int("difficulty");
@@ -349,7 +559,7 @@ void check_bullet_children(const ContentDatabase& db) {
                 throw DataError("bullet_types.json: bullet '" + id +
                                 "' has unknown child '" + child + "'");
 }
-namespace {
+
 // Must match the shapes handled in draw_shape (bullet_render.cpp).
 const std::set<std::string>& allowed_bullet_shapes() {
     static const std::set<std::string> shapes = {
@@ -370,7 +580,9 @@ void validate_bullet_shapes(const std::map<std::string, BulletTypeDef>& types) {
         }
     }
 }
-} // namespace
+
+}  // namespace
+
 template <typename T, typename Parse>
 void load_table(const std::string& path, const char* key,
                 std::map<std::string, T>& table, Parse parse) {
@@ -379,6 +591,8 @@ void load_table(const std::string& path, const char* key,
             add_unique(table, parse(entry), entry.where());
     });
 }
+
+namespace {
 
 std::vector<fs::path> wave_files(const std::string& dir) {
     const fs::path wave_dir = fs::path(dir) / "waves";
@@ -393,6 +607,14 @@ std::vector<fs::path> wave_files(const std::string& dir) {
 }
 
 }  // namespace
+
+void resolve_patterns(ContentDatabase& db) {
+    std::set<std::string> done;
+    for (const auto& entry : db.patterns) {
+        std::vector<std::string> path;
+        resolve_pattern(entry.first, db.patterns, done, path, db.tuning.max_pattern_levels);
+    }
+}
 
 ContentDatabase load_content_database(const std::string& dir) {
     ContentDatabase db;
@@ -410,6 +632,7 @@ ContentDatabase load_content_database(const std::string& dir) {
                [&](const JsonNode& n) { return parse_weapon(n, db); });
     load_table(dir + "/patterns.json", "patterns", db.patterns,
                [&](const JsonNode& n) { return parse_pattern(n, db); });
+    resolve_patterns(db);
     load_table(dir + "/enemies.json", "enemies", db.enemies,
                [&](const JsonNode& n) { return parse_enemy(n, db); });
     load_table(dir + "/ships.json", "ships", db.ships,

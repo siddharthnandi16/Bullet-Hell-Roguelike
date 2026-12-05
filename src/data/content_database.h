@@ -16,6 +16,7 @@ struct TuningDef {
     int max_bullets = 0;
     double speed_floor_ratio = 0.0;
     int max_lives =8;
+    int max_pattern_levels = 8;
 };
 
 struct Rgba {
@@ -103,24 +104,32 @@ struct Offset {
 };
 
 struct PatternLayer {
-    std::string shape;
+    std::string name;                           // shape or pattern name
+    bool is_pattern_ref = false;
+    std::string bullet_type;                    // shapes only
+    std::map<std::string, float> overrides;     // shapes only
+    std::optional<int> duration_frames;         // from "5s duration"
     int start_delay_frames = 0;
-    std::string bullet_type;
-    std::string aim;  // empty means inherit the pattern's aim
-    Offset origin;
-    std::map<std::string, double> overrides;
+    Offset origin{};
+    std::optional<std::string> aim;             // empty = inherit the pattern's aim
+    double rotate_deg = 0.0;
+    bool mirror_x = false;
+    bool mirror_y = false;
+    double speed_scale = 1.0;
+    int repeat = 1;
+    int interval_frames = 0;
+    int length_frames = 0;                      // computed by resolve_patterns
 };
 
 struct PatternDef {
     std::string id;
-    Offset origin;
-    std::string aim;
-    double aim_angle_deg = 0.0;
-    int duration_frames = 0;
-    int emission_interval_frames = 0;
-    int repeat = 1;
+    std::string where;
+    Offset origin{};
+    std::string aim = "fixed";
     std::vector<std::string> tags;
     std::vector<PatternLayer> layers;
+    int duration_frames = 0;                    // computed by resolve_patterns
+    int nesting_levels = 0;                     // computed by resolve_patterns
 };
 
 enum class UpgradeKind { Stat, Special, Weapon, Life };

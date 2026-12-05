@@ -74,7 +74,8 @@ void update_playing(PlayState& s, const PlayerInput& input, double dt) {
     spawn_enemy_bullets(s.wave.shots(), s.db, s.enemy_tracker);
     s.player_tracker.update(dt);
     s.enemy_tracker.update(dt);
-
+    s.patterns.update(s.enemy_tracker,
+                  [](OwnerId) { return true; });
     // Collisions.
     resolve_player_hits(s.player_tracker, s.wave.enemies());
     resolve_enemy_hits(s.enemy_tracker, s.player);
