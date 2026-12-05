@@ -8,5 +8,6 @@
   "shop_size": 8,
   "max_bullets": 4096,
   "speed_floor_ratio": 2.0,
-  "max_lives": 8
+  "max_lives": 8,
+  "max_pattern_levels": 8
 }
