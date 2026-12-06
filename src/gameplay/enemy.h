@@ -39,6 +39,7 @@ struct PatternStart {
     float x = 0.0f;
     float y = 0.0f;
     EnemyHandle owner;
+    float rotation_deg = 0.0f;         // see PatternRequest
 };
 
 // Runtime enemy. Each frame, its script runs first (which may move it and request

@@ -110,7 +110,8 @@ Speeds are in logic units per second. Durations are in seconds and are converted
 | `shoot(weapon)` | weapon name | One shot straight down. | Immediately |
 | `shoot_aimed(weapon)` | weapon name | One shot toward the player's position at the moment the step runs. | Immediately |
 | `move_and_shoot(dir, weapon, t)` | `dir`; weapon name; `t` > 0, seconds | Moves along `dir` for `t` seconds and fires straight down every `fire_interval_frames` frames, starting on the first frame. | After `t` seconds |
-| `fire_pattern(pattern)` | pattern name | Starts the named pattern at the enemy's current position, owned by this enemy. | Immediately |
+| `fire_pattern(pattern)` | pattern name | Starts the named pattern at the enemy's current position, owned by this enemy, unrotated. | Immediately |
+| `fire_pattern_aimed(pattern)` | pattern name | Starts the named pattern at the enemy's current position, rotated so its 0-degree axis points at the player. | Immediately |
 
 Load-time checks:
 
@@ -129,6 +130,14 @@ Load-time checks:
 - `Enemy::tick` converts each request into a `PatternStart`, attaching the enemy's position and handle at that moment.
 - The pattern runs for its own duration while its owner is alive. If the owner dies first, the pattern stops, but bullets it already fired stay on screen.
 - A script can fire the same pattern more than once. Each request starts a separate instance.
+
+**`fire_pattern_aimed` details:**
+
+- The step computes the angle from the enemy to the player at the moment it runs, using `ConditionContext::player_x` and `player_y`, and stores it as the request's `rotation_deg`.
+- The whole pattern is rotated by that angle. Its layer origins, spawn offsets, and bullet velocities all turn together, including nested patterns.
+- The rotation is fixed when the pattern starts. The pattern does not track the player after that.
+- Patterns are authored in their own frame with 0 = right. An aimed pattern therefore only points at the player if its bullets are authored to fire along 0 degrees. A pattern that fires down (the default `fire_deg` of 90) fires 90 degrees away from the player.
+- To make a pattern aimable, set its layer overrides so the bullets fire along 0 degrees and the geometry lies across that direction. For example, a vertical wall uses `"angle_deg": 90, "fire_deg": 0`. Use it with `fire_pattern_aimed` only. With `fire_pattern`, the same pattern fires right.
 
 ### 4.4 Steps and the runner
 
@@ -310,12 +319,13 @@ struct PatternStart {
     float x;
     float y;
     EnemyHandle owner;
+    float rotation_deg;
 };
 ```
 
 A `WeaponShot` is a request to create bullets. `enemy_fire.cpp` turns it into bullets using the weapon's bullet type and level.
 
-A `PatternStart` is a request to start a pattern at a position for an owner. The caller passes it to `PatternRuntime::start`.
+A `PatternStart` is a request to start a pattern at a position for an owner, turned by `rotation_deg`. The caller passes it to `PatternRuntime::start`.
 
 ## 7. EnemyPool
 
@@ -449,7 +459,8 @@ public:
 };
 ```
 
-- `start` creates an instance at `(x, y)` plus the pattern's origin. It returns false when the instance cap is full, and counts the failure.
+- `start` creates an instance at `(x, y)` plus the pattern's origin, turned by `rotation_deg` (default 0). It returns false when the instance cap is full, and counts the failure.
+- Each instance stores the rotation as a cosine and sine pair. Layer origins, spawn offsets, and bullet velocities are rotated by that pair before bullets are created.
 - `update` runs once per frame. For each instance, if its owner is no longer alive or its duration has passed, the instance is removed. Bullets it already fired stay on screen. Otherwise its spawns for this frame go to the tracker.
 - The owner check is a callback, so `PatternRuntime` does not depend on the pool. `play_state.cpp` passes `[&enemies](EnemyHandle h) { return enemies.alive(h); }`.
 
@@ -562,6 +573,7 @@ The loader should catch `std::invalid_argument` from `EnemyScriptText` and rethr
 - `FireRequest` replaces the plain weapon-name list, and `WeaponShot` gained `aim_deg`.
 - `PatternRequest` added. `ActionContext` gained `pattern_requests`.
 - `PatternStart` added. `Enemy::tick` and `update_enemies` take an output vector for pattern starts. `WaveRunner` exposes them through `pattern_starts()`.
+- `fire_pattern_aimed` added. `PatternRequest` and `PatternStart` carry `rotation_deg`. `PatternRuntime::start` takes an optional rotation, and each instance rotates its layers, spawn offsets, and velocities.
 - `update_enemies` is defined in `enemy.cpp`, not a separate file.
 - Enemy bullets added in `enemy_fire.cpp`, with a separate `enemy_tracker`.
 - `PlayState` and `update_playing` added. `main.cpp` no longer runs gameplay directly.

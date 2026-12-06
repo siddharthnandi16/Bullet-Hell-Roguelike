@@ -89,7 +89,7 @@ void update_playing(PlayState& s, const PlayerInput& input, double dt) {
         if (!enemies.alive(p.owner)) {
             continue;
         }
-        s.patterns.start(*p.def, s.db, p.x, p.y, p.owner);
+        s.patterns.start(*p.def, s.db, p.x, p.y, p.owner, p.rotation_deg);
     }
 
     // Shots become enemy bullets, then all bullets move.

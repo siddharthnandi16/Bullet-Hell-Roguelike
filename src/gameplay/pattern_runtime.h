@@ -26,6 +26,8 @@ struct PatternInstance {
     std::vector<EmitNode> layers;
     double x = 0.0;                              // world position of the pattern origin
     double y = 0.0;
+    double rot_cos = 1.0;                        // rotation applied to every layer and bullet
+    double rot_sin = 0.0;
     EnemyHandle owner;                           // the enemy that started this pattern
     int frame = 0;                               // frames since the pattern started
 };
@@ -37,7 +39,7 @@ public:
     // Starts a pattern at (x, y) for the given owner enemy.
     // Returns false if the instance cap is full. Failures are counted.
     bool start(const PatternDef& def, const ContentDatabase& db,
-               double x, double y, EnemyHandle owner);
+               double x, double y, EnemyHandle owner, double rotation_deg = 0.0);
 
     // Per-frame update. For each instance:
     //   - if its owner is no longer alive, or its duration has passed, it is removed

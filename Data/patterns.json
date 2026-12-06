@@ -33,10 +33,14 @@
     {
   "id": "rectangle_wall",
   "layers": [
-    { "call": "rectangle(basic_pellet)" }
+    { "call": "rectangle(8columns, 3rows, 200width, 40height, 90angle_deg, 120speed, basic_pellet)" }
   ]
-}
-
-
+  },
+  {
+      "id": "line_aimed",
+      "layers": [
+      { "call": "line(basic_pellet, 90angle_deg, 0fire_deg)" }
+      ]
+    }
   ]
 }

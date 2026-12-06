@@ -161,7 +161,7 @@ void Enemy::tick(const ConditionContext& world,
 
     // Patterns take the enemy's position and handle at the moment they are requested.
     for (const PatternRequest& req : actx_.pattern_requests) {
-        out_patterns.push_back(PatternStart{req.def, x_, y_, self_});
+        out_patterns.push_back(PatternStart{req.def, x_, y_, self_, req.rotation_deg});
     }
     actx_.pattern_requests.clear();
 

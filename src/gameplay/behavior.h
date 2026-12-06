@@ -30,8 +30,11 @@ struct FireRequest {
 
 // A pattern requested by a script. The owner's position and handle are attached
 // by the enemy when it collects the request, so the step only names the pattern.
+// rotation_deg turns the whole pattern. 0 leaves it as authored; aimed patterns
+// use the angle from the enemy to the player, so the pattern's 0-degree axis points at the player.
 struct PatternRequest {
     const PatternDef* def = nullptr;   // owned by ContentDatabase
+    float rotation_deg = 0.0f;
 };
 
 // What a step may read and change. Steps record requests here and never spawn anything.
