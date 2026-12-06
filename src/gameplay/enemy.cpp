@@ -2,21 +2,79 @@
 #include "data/json_loader.h"  // DataError
 #include "enemy_script.h"
 
-#include <algorithm>
 #include <utility>
 
-void update_enemies(std::vector<Enemy>& enemies,
-                    const ConditionContext& world,
-                    std::vector<WeaponShot>& out_shots) {
-    for (auto& enemy : enemies) {
-        enemy.tick(world, out_shots);
+// ---- EnemyPool ----
+
+EnemyHandle EnemyPool::spawn(Enemy enemy) {
+    std::uint32_t slot;
+    if (!free_slots_.empty()) {
+        slot = free_slots_.back();
+        free_slots_.pop_back();
+    } else {
+        slot = static_cast<std::uint32_t>(generation_.size());
+        generation_.push_back(1);      // first generation of a new slot
+        dense_of_slot_.push_back(kNoSlot);
     }
 
-    enemies.erase(
-        std::remove_if(enemies.begin(), enemies.end(),
-                       [](const Enemy& e) { return !e.alive() || e.wants_despawn(); }),
-        enemies.end());
+    const EnemyHandle h{slot, generation_[slot]};
+    enemy.assign_handle(h);
+
+    dense_of_slot_[slot] = static_cast<std::uint32_t>(dense_.size());
+    dense_.push_back(std::move(enemy));
+    dense_handles_.push_back(h);
+    return h;
 }
+
+bool EnemyPool::alive(EnemyHandle h) const {
+    return h.valid() && h.slot < generation_.size() && generation_[h.slot] == h.generation;
+}
+
+Enemy* EnemyPool::get(EnemyHandle h) {
+    if (!alive(h)) return nullptr;
+    return &dense_[dense_of_slot_[h.slot]];
+}
+
+const Enemy* EnemyPool::get(EnemyHandle h) const {
+    if (!alive(h)) return nullptr;
+    return &dense_[dense_of_slot_[h.slot]];
+}
+
+void EnemyPool::remove(EnemyHandle h) {
+    if (alive(h)) {
+        remove_dense(dense_of_slot_[h.slot]);
+    }
+}
+
+void EnemyPool::sweep_dead() {
+    std::size_t i = 0;
+    while (i < dense_.size()) {
+        const Enemy& e = dense_[i];
+        if (!e.alive() || e.wants_despawn()) {
+            remove_dense(i);   // the entry swapped into i has not been checked yet
+        } else {
+            ++i;
+        }
+    }
+}
+
+void EnemyPool::remove_dense(std::size_t d) {
+    const std::uint32_t slot = dense_handles_[d].slot;
+    ++generation_[slot];                  // invalidates every handle to this enemy
+    dense_of_slot_[slot] = kNoSlot;
+    free_slots_.push_back(slot);
+
+    const std::size_t last = dense_.size() - 1;
+    if (d != last) {
+        dense_[d] = std::move(dense_[last]);
+        dense_handles_[d] = dense_handles_[last];
+        dense_of_slot_[dense_handles_[d].slot] = static_cast<std::uint32_t>(d);
+    }
+    dense_.pop_back();
+    dense_handles_.pop_back();
+}
+
+// ---- Enemy ----
 
 Enemy::Enemy(const EnemyDef& def, const ContentDatabase& db,
              EnemyScriptRunner script, float x, float y)
@@ -77,7 +135,9 @@ Enemy Enemy::from_spawn(const SpawnDef& spawn, const ContentDatabase& db,
                  static_cast<float>(spawn.x), static_cast<float>(spawn.y));
 }
 
-void Enemy::tick(const ConditionContext& world, std::vector<WeaponShot>& out_shots) {
+void Enemy::tick(const ConditionContext& world,
+                 std::vector<WeaponShot>& out_shots,
+                 std::vector<PatternStart>& out_patterns) {
     if (!alive() || despawn_) {
         return;
     }
@@ -98,6 +158,12 @@ void Enemy::tick(const ConditionContext& world, std::vector<WeaponShot>& out_sho
         out_shots.push_back(shot_for(req.weapon, req.aim_deg));
     }
     actx_.fire_requests.clear();
+
+    // Patterns take the enemy's position and handle at the moment they are requested.
+    for (const PatternRequest& req : actx_.pattern_requests) {
+        out_patterns.push_back(PatternStart{req.def, x_, y_, self_});
+    }
+    actx_.pattern_requests.clear();
 
     if (actx_.despawn_requested || script_.finished()) {
         despawn_ = true;
@@ -125,4 +191,16 @@ WeaponShot Enemy::shot_for(const std::string& weapon_name, float aim_deg) const 
         }
     }
     throw DataError("enemy '" + def_->id + "' script fires unknown weapon '" + weapon_name + "'");
+}
+
+// ---- Update ----
+
+void update_enemies(EnemyPool& enemies,
+                    const ConditionContext& world,
+                    std::vector<WeaponShot>& out_shots,
+                    std::vector<PatternStart>& out_patterns) {
+    for (Enemy& enemy : enemies) {
+        enemy.tick(world, out_shots, out_patterns);
+    }
+    enemies.sweep_dead();
 }

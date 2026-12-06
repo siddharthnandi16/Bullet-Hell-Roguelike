@@ -2,7 +2,6 @@
 
 #include "raylib.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <utility>
@@ -98,7 +97,7 @@ void draw_one_enemy(const Enemy& e, const Layout& layout) {
 
 }  // namespace
 
-void draw_enemies(const std::vector<Enemy>& enemies, const Layout& layout) {
+void draw_enemies(const EnemyPool& enemies, const Layout& layout) {
     for (const Enemy& e : enemies) {
         if (e.alive()) {
             draw_one_enemy(e, layout);

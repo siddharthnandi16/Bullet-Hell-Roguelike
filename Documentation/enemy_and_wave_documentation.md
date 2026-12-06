@@ -1,15 +1,17 @@
 # Enemy and Wave Documentation
 
-This document covers the runtime enemy system, the wave runner, the script command registry, enemy bullets, and the per-frame gameplay update. It is written for a programmer who will add content or extend the code.
+This document covers the runtime enemy system, the enemy pool and handles, the wave runner, the script command registry, enemy bullets, enemy patterns, and the per-frame gameplay update. It is written for a programmer who will add content or extend the code.
 
 ## 1. Overview
 
-A wave is a timed list of spawns defined in JSON. At runtime, a `WaveRunner` creates enemies when their `start_frame` is reached, runs each enemy's script every frame, and collects the shots the scripts request. The shots become enemy bullets in a separate tracker.
+A wave is a timed list of spawns defined in JSON. At runtime, a `WaveRunner` creates enemies when their `start_frame` is reached, stores them in an `EnemyPool`, runs each enemy's script every frame, and collects the shots and patterns the scripts request. Shots become enemy bullets in a separate tracker. Patterns emit bullets over time for as long as their owner enemy is alive.
 
 ```
-Data/waves/*.json -> WaveDef -> WaveRunner -> Enemy (x N) -> EnemyScriptRunner -> ScriptStep (x M)
-                                    |
-                                    +-> WeaponShot list -> spawn_enemy_bullets -> enemy_tracker
+Data/waves/*.json -> WaveDef -> WaveRunner -> EnemyPool -> Enemy (x N) -> EnemyScriptRunner -> ScriptStep (x M)
+                                    |                              |
+                                    |                              +-> WeaponShot list -> spawn_enemy_bullets -> enemy_tracker
+                                    |                              +-> PatternStart list -> PatternRuntime.start(owner: EnemyHandle)
+                                    +-> enemy_render: draw_enemies(pool)
 ```
 
 Frames run at 60 per second. Every duration in the data is in frames unless the field name says otherwise. Positions and speeds are in logic units (the playfield is 384 x 448 units).
@@ -18,12 +20,15 @@ Frames run at 60 per second. Every duration in the data is in frames unless the 
 
 | File | Contents |
 |---|---|
-| `data/content_database.h` | Data structs: `WaveDef`, `SpawnDef`, `EnemyDef`, `WeaponDef`, `WeaponLevel`, `BulletTypeDef`, `ContentDatabase` |
-| `behavior.h/.cpp` | Shared layer: `ConditionContext`, `ActionContext`, `FireRequest`, `ScriptStep`, the command parser, the command registry, `make_step`, `make_exit_step` |
+| `data/content_database.h` | Data structs: `WaveDef`, `SpawnDef`, `EnemyDef`, `WeaponDef`, `WeaponLevel`, `BulletTypeDef`, `PatternDef`, `ContentDatabase` |
+| `behavior.h/.cpp` | Shared layer: `ConditionContext`, `ActionContext`, `FireRequest`, `PatternRequest`, `ScriptStep`, the command parser, the command registry, `make_step`, `make_exit_step` |
 | `enemy_script.h/.cpp` | `EnemyScriptText` (splits script text), `EndBehavior`, `EnemyScriptRunner`, `build_runner` |
-| `enemy.h/.cpp` | Runtime `Enemy`, `WeaponShot`, `update_enemies` |
+| `enemy.h/.cpp` | `EnemyHandle`, `WeaponShot`, `PatternStart`, `Enemy`, `EnemyPool`, `update_enemies` |
 | `wave_runner.h/.cpp` | `WaveCursor`, `spawn_due_enemies`, `all_spawns_made`, `WaveRunner` |
 | `enemy_fire.h/.cpp` | `spawn_enemy_bullets`: turns `WeaponShot`s into bullets |
+| `gameplay/patterns.h/.cpp` | `Primitive` shapes, parameter resolution |
+| `gameplay/pattern_runtime.h/.cpp` | `PatternRuntime`, `PatternInstance`: emits a pattern's bullets each frame for its owner |
+| `enemy_render.h/.cpp` | `draw_enemies`, `unload_enemy_textures`: read-only drawing of enemy glyphs |
 | `play_state.h/.cpp` | `PlayerInput`, `PlayState`, `update_playing`: the per-frame gameplay order |
 
 Gameplay code does not call raylib. Rendering reads the enemies and bullets, and never changes them.
@@ -48,7 +53,7 @@ Each wave is a JSON file in `Data/waves/`. The key `id` is what the database use
       "start_frame": 60,
       "x": 200,
       "y": 100,
-      "script": "set_speed(4), move_and_shoot(left, basic_blaster, 2), wait(1), move_and_shoot(right, basic_blaster, 2), wait(0.5), shoot(basic_blaster)",
+      "script": "set_speed(4), move_and_shoot(left, basic_blaster, 2), wait(1), move_and_shoot(right, basic_blaster, 2), wait(0.5), shoot(basic_blaster), fire_pattern(ring_burst)",
       "end_behavior": "exit"
     }
   ]
@@ -91,6 +96,8 @@ Lives in `behavior.cpp`, declared in `behavior.h`.
 
 **Adding a command:** add one row to `command_registry()`, one `ScriptStep` subclass, and one builder function, all in `behavior.cpp`.
 
+**Known issue:** `Command` still stores `owner_index` as a plain index, and `make_step` bakes it into error messages at parse time. This is the next item to change (see section 15).
+
 ### 4.3 Command reference
 
 Speeds are in logic units per second. Durations are in seconds and are converted to frames (rounded, minimum 1). Angles use 0 = right, 90 = down. Cardinal words are `up`, `down`, `left`, and `right`.
@@ -103,16 +110,25 @@ Speeds are in logic units per second. Durations are in seconds and are converted
 | `shoot(weapon)` | weapon name | One shot straight down. | Immediately |
 | `shoot_aimed(weapon)` | weapon name | One shot toward the player's position at the moment the step runs. | Immediately |
 | `move_and_shoot(dir, weapon, t)` | `dir`; weapon name; `t` > 0, seconds | Moves along `dir` for `t` seconds and fires straight down every `fire_interval_frames` frames, starting on the first frame. | After `t` seconds |
+| `fire_pattern(pattern)` | pattern name | Starts the named pattern at the enemy's current position, owned by this enemy. | Immediately |
 
 Load-time checks:
 
 - The weapon must exist in `db.weapons`.
+- The pattern must exist in `db.patterns`.
 - `move_and_shoot` requires the weapon's `fire_interval_frames` to be greater than zero. Otherwise the modulo in the step would divide by zero.
 - A value that is not a number, or that is zero or negative where it must be positive, is rejected.
 
 `move` and `move_and_shoot` use the speed set by `set_speed`. A script that moves without setting a speed does not move, because the speed starts at zero.
 
-`shoot` and `shoot_aimed` report `takes_time() == false`. They do not count as timed steps when checking loop scripts.
+`shoot`, `shoot_aimed`, and `fire_pattern` report `takes_time() == false`. They do not count as timed steps when checking loop scripts.
+
+**`fire_pattern` details:**
+
+- The step only records a `PatternRequest` in `ActionContext`. It does not spawn anything.
+- `Enemy::tick` converts each request into a `PatternStart`, attaching the enemy's position and handle at that moment.
+- The pattern runs for its own duration while its owner is alive. If the owner dies first, the pattern stops, but bullets it already fired stay on screen.
+- A script can fire the same pattern more than once. Each request starts a separate instance.
 
 ### 4.4 Steps and the runner
 
@@ -185,6 +201,7 @@ What a step may read and change. Steps record requests here.
 | `speed` | Speed in units per frame, set by `set_speed` (units per second divided by 60). |
 | `type_name`, `sprite` | Reserved for later use. |
 | `fire_requests` | `std::vector<FireRequest>`: shots requested this frame. |
+| `pattern_requests` | `std::vector<PatternRequest>`: patterns requested this frame. |
 | `despawn_requested` | Set to remove the owner. |
 
 ### FireRequest
@@ -196,17 +213,41 @@ struct FireRequest {
 };
 ```
 
-Replaces the earlier plain weapon-name list. The aim direction is carried with each request, so one enemy can fire straight down and at the player in the same frame.
+The aim direction is carried with each request, so one enemy can fire straight down and at the player in the same frame.
+
+### PatternRequest
+
+```cpp
+struct PatternRequest {
+    const PatternDef* def = nullptr;   // owned by ContentDatabase
+};
+```
+
+Recorded by `fire_pattern`. It names the pattern only. The enemy attaches its position and handle when it collects the request.
 
 ## 6. Enemies
 
-### 6.1 Construction
+### 6.1 EnemyHandle
+
+```cpp
+struct EnemyHandle {
+    std::uint32_t slot = 0;
+    std::uint32_t generation = 0;   // 0 is never a live generation
+    bool valid() const;
+};
+```
+
+A stable reference to one enemy. The `EnemyPool` gives each live enemy a slot and a generation. When an enemy is removed, its slot's generation goes up, so an old handle no longer matches anything. A handle to a removed enemy reports `alive() == false` and `get()` returns null. It never refers to whatever enemy later reuses the slot.
+
+Handles are compared with `==` and `!=`. Store handles, not pointers or indices, when something must refer to an enemy across frames. Pattern owners and hit mapping both use handles.
+
+### 6.2 Construction
 
 ```cpp
 Enemy enemy = Enemy::from_spawn(spawn, db, owner_index);
 ```
 
-`from_spawn` looks up the enemy definition, converts `spawn.end_behavior` to an `EndBehavior`, builds the script runner, and creates the enemy at the spawn's `x` and `y`.
+`from_spawn` looks up the enemy definition, converts `spawn.end_behavior` to an `EndBehavior`, builds the script runner, and creates the enemy at the spawn's `x` and `y`. The enemy has no handle yet. The pool assigns one when the enemy is added (section 7).
 
 - Unknown enemy id: `DataError`.
 - `end_behavior` other than `"exit"` or `"loop"`: `DataError`.
@@ -214,13 +255,14 @@ Enemy enemy = Enemy::from_spawn(spawn, db, owner_index);
 
 The owner index is unique per enemy in a wave, so script errors can be traced.
 
-Enemies are move-only. Each enemy holds pointers into `ContentDatabase`, so the database must outlive every enemy.
+Enemies are move-only. Each enemy holds pointers into `ContentDatabase`, so the database must outlive every enemy. `EnemyPool` moves enemies when it removes one, so `EnemyScriptRunner` and `ActionContext` must be move-assignable.
 
-### 6.2 Per-frame update
+### 6.3 Per-frame update
 
 ```cpp
 std::vector<WeaponShot> shots;
-enemy.tick(world, shots);
+std::vector<PatternStart> patterns;
+enemy.tick(world, shots, patterns);
 ```
 
 `tick` does the following, in order:
@@ -228,13 +270,13 @@ enemy.tick(world, shots);
 1. Returns immediately if the enemy is dead or already marked for despawn.
 2. Copies `world` and fills in the enemy's position, `screen_exit`, and health fraction.
 3. Copies its position into `ActionContext`, runs the script, and copies the position back.
-4. Converts each `FireRequest` into a `WeaponShot` at the enemy's position, using the request's `aim_deg`.
-5. Clears the fire requests.
+4. Converts each `FireRequest` into a `WeaponShot` at the enemy's position, using the request's `aim_deg`. Clears the fire requests.
+5. Converts each `PatternRequest` into a `PatternStart` with the enemy's position and handle. Clears the pattern requests.
 6. Marks the enemy for despawn if the script asked for it or has finished.
 
-Enemies fire only when a script requests it. Nothing fires on a timer inside `Enemy`.
+Enemies fire and start patterns only when a script requests it. Nothing fires on a timer inside `Enemy`.
 
-### 6.3 Damage and despawn
+### 6.4 Damage and despawn
 
 ```cpp
 bool destroyed = enemy.take_damage(amount, from_bomb);
@@ -242,15 +284,17 @@ enemy.request_despawn();
 ```
 
 - `take_damage` returns true if this hit killed the enemy. Bomb damage is ignored when `bomb_immune` is set.
-- `request_despawn` marks the enemy for removal.
+- `request_despawn` marks the enemy for removal. The pool removes it on the next sweep.
 
-### 6.4 Queries
+### 6.5 Queries
 
-`alive()`, `wants_despawn()`, `required_to_clear()`, `contact_damage()`, `bomb_immune()`, `id()`, `tags()`, `glyph()`, `color()`, `x()`, `y()`, `width()`, `height()`, `health()`, `max_health()`, `texture_path()`.
+`handle()`, `alive()`, `wants_despawn()`, `required_to_clear()`, `contact_damage()`, `bomb_immune()`, `id()`, `tags()`, `glyph()`, `color()`, `x()`, `y()`, `width()`, `height()`, `health()`, `max_health()`, `texture_path()`.
+
+`handle()` returns the handle the pool assigned. It is valid only after the enemy has been added to a pool.
 
 `contact_damage()` is not applied automatically. The caller applies it on player collision.
 
-### 6.5 WeaponShot
+### 6.6 WeaponShot and PatternStart
 
 ```cpp
 struct WeaponShot {
@@ -260,19 +304,65 @@ struct WeaponShot {
     float y;
     float aim_deg;   // 0 = right, 90 = down
 };
+
+struct PatternStart {
+    const PatternDef* def;
+    float x;
+    float y;
+    EnemyHandle owner;
+};
 ```
 
-A shot is a request to create bullets. `enemy_fire.cpp` turns it into bullets using the weapon's bullet type and level.
+A `WeaponShot` is a request to create bullets. `enemy_fire.cpp` turns it into bullets using the weapon's bullet type and level.
 
-## 7. Updating a List of Enemies
+A `PatternStart` is a request to start a pattern at a position for an owner. The caller passes it to `PatternRuntime::start`.
+
+## 7. EnemyPool
 
 ```cpp
-void update_enemies(std::vector<Enemy>& enemies,
-                    const ConditionContext& world,
-                    std::vector<WeaponShot>& out_shots);
+class EnemyPool {
+public:
+    EnemyHandle spawn(Enemy enemy);
+
+    bool alive(EnemyHandle h) const;
+    Enemy* get(EnemyHandle h);
+    const Enemy* get(EnemyHandle h) const;
+    void remove(EnemyHandle h);
+    void sweep_dead();
+
+    EnemyHandle handle_at(std::size_t dense_index) const;
+
+    std::size_t size() const;
+    bool empty() const;
+    begin(), end();   // const and non-const
+};
 ```
 
-Defined in `enemy.cpp`. Calls `tick` on every enemy, appends the shots to `out_shots`, then removes enemies that are dead or marked for despawn. Shots are appended, so clear `out_shots` first if you want only this frame's shots.
+The pool owns every live enemy. Enemies are stored densely, so iterating with a range-for is a plain loop over the vector.
+
+| Member | Behavior |
+|---|---|
+| `spawn(enemy)` | Stores the enemy, assigns its handle, and returns the handle. Reuses a free slot when one exists. |
+| `alive(h)` | True if the handle's generation matches its slot's current generation. |
+| `get(h)` | Returns the enemy, or null if the handle is stale. |
+| `remove(h)` | Removes the enemy if the handle is live. |
+| `sweep_dead()` | Removes every enemy that is dead or has asked to despawn. |
+| `handle_at(i)` | Handle of the enemy at dense position `i`. Used to map a hit index back to an enemy. |
+
+**Removal:** the removed slot's generation goes up and the slot goes on the free list. The last enemy in the dense vector moves into the gap, and its slot still maps to the right place, so every other handle stays valid.
+
+**Index caution:** dense positions change when an enemy is removed. Do not store `handle_at` results or dense indices across a removal. Store handles.
+
+### 7.1 Updating enemies
+
+```cpp
+void update_enemies(EnemyPool& enemies,
+                    const ConditionContext& world,
+                    std::vector<WeaponShot>& out_shots,
+                    std::vector<PatternStart>& out_patterns);
+```
+
+Defined in `enemy.cpp`. Calls `tick` on every enemy, appends shots to `out_shots` and pattern starts to `out_patterns`, then calls `sweep_dead`. Both outputs are appended to, so clear them first if you want only this frame's output.
 
 This function does not check screen bounds or player collision. The caller sets `world` fields such as `player_x` and `player_y`.
 
@@ -287,12 +377,12 @@ struct WaveCursor {
 };
 
 void spawn_due_enemies(const WaveDef& wave, int frame, const ContentDatabase& db,
-                       WaveCursor& cursor, std::vector<Enemy>& enemies);
+                       WaveCursor& cursor, EnemyPool& enemies);
 
 bool all_spawns_made(const WaveDef& wave, const WaveCursor& cursor);
 ```
 
-`spawn_due_enemies` creates every enemy whose `start_frame <= frame` and advances the cursor. `frame` counts from the wave's start.
+`spawn_due_enemies` creates every enemy whose `start_frame <= frame`, adds it to the pool, and advances the cursor. `frame` counts from the wave's start.
 
 ### 8.2 WaveRunner
 
@@ -306,15 +396,16 @@ runner.tick(world);
 
 | Member | Behavior |
 |---|---|
-| `tick(world)` | Clears last frame's shots, spawns due enemies, updates enemies, advances the frame counter. |
+| `tick(world)` | Clears last frame's shots and pattern starts, spawns due enemies, updates enemies and sweeps the dead, advances the frame counter. |
 | `finished()` | True when the timeout is reached, or when all spawns are made and no enemies remain. |
-| `enemies()` | Active enemies, for collision and rendering. |
+| `enemies()` | The `EnemyPool`, for collision, rendering, and owner checks. Both const and non-const versions. |
 | `shots()` | This frame's shots. Valid until the next `tick`. |
+| `pattern_starts()` | This frame's pattern starts. Valid until the next `tick`. |
 | `wave_frame()` | Frames elapsed. |
 
 **Lifetime:** `WaveRunner` stores references to the wave and database. Both must outlive it. `db.waves.at(id)` satisfies this. A local copy does not.
 
-**Debug print:** a temporary `fprintf` of the shot count is in `WaveRunner::tick`. Remove it, since it prints every frame.
+**Debug print:** the shot-count `fprintf` in `WaveRunner::tick` is commented out.
 
 ## 9. Enemy Bullets
 
@@ -334,22 +425,81 @@ Defined in `enemy_fire.cpp`. For each shot:
 
 The player's bullets are created by `Player::fire` in the same way, but on the player's tracker.
 
-## 10. Per-Frame Order
+### 9.1 Enemy hits on the player
+
+`resolve_enemy_hits` in `play_state.cpp` checks the enemy tracker against the player's hit circle. Any hit costs the player one life for that frame, even if several bullets hit. It removes the bullets that hit. It prints a debug line when a life is lost.
+
+## 10. Enemy Patterns
+
+A pattern is a shape emitted over time. An enemy starts one with `fire_pattern`, and the pattern is owned by that enemy. Patterns use a `PatternRuntime`, which keeps up to a fixed number of instances.
+
+```cpp
+class PatternRuntime {
+public:
+    explicit PatternRuntime(std::size_t max_instances);
+
+    bool start(const PatternDef& def, const ContentDatabase& db,
+               double x, double y, EnemyHandle owner);
+
+    void update(BulletTracker& tracker,
+                const std::function<bool(EnemyHandle)>& owner_alive);
+
+    std::size_t active_count() const;
+    std::size_t failed_starts() const;
+};
+```
+
+- `start` creates an instance at `(x, y)` plus the pattern's origin. It returns false when the instance cap is full, and counts the failure.
+- `update` runs once per frame. For each instance, if its owner is no longer alive or its duration has passed, the instance is removed. Bullets it already fired stay on screen. Otherwise its spawns for this frame go to the tracker.
+- The owner check is a callback, so `PatternRuntime` does not depend on the pool. `play_state.cpp` passes `[&enemies](EnemyHandle h) { return enemies.alive(h); }`.
+
+### 10.1 From script to bullets
+
+1. A script runs `fire_pattern(name)`. The step records a `PatternRequest`.
+2. `Enemy::tick` turns the request into a `PatternStart` with the enemy's position and handle.
+3. `WaveRunner::tick` collects the starts for the frame. `pattern_starts()` returns them.
+4. `update_playing` skips any start whose owner is no longer alive, and calls `PatternRuntime::start` for the rest. This happens before the pattern update, so the first bullets appear on the frame the pattern was requested.
+5. `PatternRuntime::update` emits each active pattern's bullets for the frame.
+
+### 10.2 Known gaps
+
+- No load-time check for pattern cycles. A pattern that references itself would recurse forever in `build_node`.
+- Patterns stay where they started. They do not follow their enemy.
+
+## 11. Rendering
+
+```cpp
+void draw_enemies(const EnemyPool& enemies, const Layout& layout);
+void unload_enemy_textures();
+```
+
+Defined in `enemy_render.cpp`. Draws every living enemy's glyph. The glyph is baked once into a render texture, keyed by its rows and color, and cached. Each frame draws the cached texture, scaled to the enemy's width and height.
+
+`draw_enemies` never changes enemies. Call `unload_enemy_textures` once at shutdown.
+
+**Known cost:** each call builds a cache key by copying the glyph rows, once per enemy per frame. Cache the key on the enemy if this becomes a problem.
+
+## 12. Per-Frame Order
 
 `update_playing` in `play_state.cpp` runs this order each frame:
 
 1. Player: compute speed, move, update shooting.
 2. Build `ConditionContext` with the player's position and `playfield_bottom`.
-3. `wave.tick(world)`: spawn, update enemies, record shots.
-4. `spawn_enemy_bullets(wave.shots(), ...)`: shots become enemy bullets.
-5. Move player bullets and enemy bullets.
-6. Resolve player bullets against enemies.
+3. `wave.tick(world)`: spawn, update enemies, record shots and pattern starts, sweep dead enemies.
+4. Start each pattern whose owner is still alive.
+5. `spawn_enemy_bullets(wave.shots(), ...)`: shots become enemy bullets.
+6. Move player bullets and enemy bullets.
+7. Resolve player bullets against enemies, then sweep dead enemies.
+8. Update patterns. A pattern whose owner is gone is removed here.
+9. Resolve enemy bullets against the player.
 
-Not yet in the order: enemy bullets against the player, contact damage, and the wave-finished handling.
+Step 7 comes before step 8 so that a pattern whose enemy dies this frame stops on this frame, not the next.
+
+Not yet in the order: contact damage, bombs, and the wave-finished handling.
 
 `main.cpp` calls `update_playing` once per frame while in the playing screen. It reads the keyboard into a `PlayerInput` and does nothing else with gameplay state.
 
-## 11. PlayState
+## 13. PlayState
 
 ```cpp
 struct PlayState {
@@ -358,18 +508,19 @@ struct PlayState {
     const ContentDatabase& db;
     BulletTracker player_tracker;
     BulletTracker enemy_tracker;
+    PatternRuntime patterns{100};   // placeholder cap; move to tuning.json later
     Player player;
     WaveRunner wave;
 };
 ```
 
-Owns everything one run needs. Members are declared in construction order: `player_tracker` before `player`, because `Player` holds a reference to the tracker it fires into.
+Owns everything one run needs. Members are declared in construction order. The constructor initializes `db`, `player_tracker`, `enemy_tracker`, `player`, and `wave` in that order. `patterns` uses its default initializer, because `PatternRuntime` has no default constructor and the default initializer supplies the cap. `player_tracker` must come before `player`, because `Player` holds a reference to the tracker it fires into.
 
 The constructor selects the ship (`"fighter_jet"`, a placeholder until ship selection exists), gives the player the ship's starting weapon, and starts the wave.
 
 `main.cpp` holds a `std::optional<PlayState>`. It is created when the title screen starts a run, so each run starts from fresh state.
 
-## 12. Errors
+## 14. Errors
 
 | Source | Type | When |
 |---|---|---|
@@ -377,14 +528,18 @@ The constructor selects the ship (`"fighter_jet"`, a placeholder until ship sele
 | `Enemy` constructor | `DataError` | Non-positive `max_health`, unknown palette color, unknown weapon, bad `starting_level` |
 | `Enemy::shot_for` | `DataError` | Script fires a weapon the enemy does not have |
 | `build_runner` | `DataError` | Loop script with no timed command |
-| `make_step` and builders | `DataError` | Unknown command, wrong argument count, unknown weapon, bad number, zero fire interval |
+| `make_step` and builders | `DataError` | Unknown command, wrong argument count, unknown weapon, unknown pattern, bad number, zero fire interval |
 | `EnemyScriptText` | `std::invalid_argument` | Empty command, unmatched parentheses |
+| `PatternRuntime::start` | returns false | Instance cap reached. Counted in `failed_starts()`. |
 
 The loader should catch `std::invalid_argument` from `EnemyScriptText` and rethrow it as `DataError` with the file name. Errors from `make_step` already use `DataError` and include the enemy index and script text.
 
-## 13. Open Items
+## 15. Open Items
 
-- **Enemy bullets against the player:** not yet checked. The player hitbox and damage rules go after the bullet update in `update_playing`.
+- **Owner index in `Command`:** `Command` and `make_step` still carry the enemy's index. Errors name the index and script text at parse time, so a script shared by several enemies would name the wrong one. The planned change is to pass the owning `EnemyHandle` through `ActionContext` at apply time and keep only the script text in `Command`.
+- **Pattern cycle check:** a pattern that references itself would recurse forever in `build_node`. The load-time check is not written.
+- **Pattern origin:** patterns stay fixed where they started, not with their enemy. Confirm this is wanted.
+- **Contact damage:** `contact_damage()` exists but nothing applies it.
 - **Side exit:** `ExitStep` checks only y. Enemies leaving sideways are not removed.
 - **Exit timing:** `screen_exit` uses the position from before the script runs, so an enemy is removed one frame late.
 - **Muzzle offset for enemy shots:** needs the enemy's height in `WeaponShot`.
@@ -392,19 +547,29 @@ The loader should catch `std::invalid_argument` from `EnemyScriptText` and rethr
 - **Loader validation:** spawns sorted by `start_frame`, and parse errors converted to `DataError` with the file name.
 - **Wave finished:** `main.cpp` does nothing when `wave.finished()` is true. Next-wave logic is not written.
 - **Hitbox:** enemy collision uses a circle of radius half the enemy's width. This is an assumption.
-- **Bosses and the pattern layer:** not yet written. `transition_target` is still absent from `ActionContext`.
+- **Debug output:** `resolve_enemy_hits` prints a line each time the player loses a life. Remove it before release.
+- **Bosses:** not yet written. `transition_target` is still absent from `ActionContext`.
 
-## 14. Change Log
+## 16. Change Log
 
-- Command registry added in `behavior.cpp`. `make_step` is no longer a stub. The six commands are `set_speed`, `move`, `wait`, `shoot`, `shoot_aimed`, and `move_and_shoot`.
+- Command registry added in `behavior.cpp`. `make_step` is no longer a stub. The commands are `set_speed`, `move`, `wait`, `shoot`, `shoot_aimed`, `move_and_shoot`, and `fire_pattern`.
 - `set_speed` takes units per second.
 - `move_and_shoot` fires on the weapon's `fire_interval_frames`.
-- `shoot` and `shoot_aimed` finish immediately and are not timed steps.
+- `shoot`, `shoot_aimed`, and `fire_pattern` finish immediately and are not timed steps.
 - Angles use 0 = right, 90 = down. `parse_direction` was changed to match.
 - `end_behavior` (`"exit"` or `"loop"`) added to spawns, with `ExitStep` and loop validation.
 - `ConditionContext` gained `playfield_bottom`, `player_x`, and `player_y`.
 - `FireRequest` replaces the plain weapon-name list, and `WeaponShot` gained `aim_deg`.
+- `PatternRequest` added. `ActionContext` gained `pattern_requests`.
+- `PatternStart` added. `Enemy::tick` and `update_enemies` take an output vector for pattern starts. `WaveRunner` exposes them through `pattern_starts()`.
 - `update_enemies` is defined in `enemy.cpp`, not a separate file.
 - Enemy bullets added in `enemy_fire.cpp`, with a separate `enemy_tracker`.
 - `PlayState` and `update_playing` added. `main.cpp` no longer runs gameplay directly.
 - Spawn key `script` is read as a string. The earlier `script_json` name is no longer used.
+- `EnemyHandle` and `EnemyPool` added in `enemy.h/.cpp`. Enemies are stored in the pool, not a vector, and are referred to by handle.
+- `WaveRunner` and `spawn_due_enemies` use the pool. `WaveRunner::enemies()` returns the pool.
+- `PatternRuntime` takes an `EnemyHandle` owner instead of the placeholder `OwnerId`. Its owner check is a callback that checks the pool.
+- `draw_enemies` takes the pool.
+- `update_playing` order changed: dead enemies are swept before patterns update, so a pattern stops on the frame its owner dies.
+- Enemy-bullet hits on the player are resolved in `update_playing`.
+- The debug print in `WaveRunner::tick` is commented out.

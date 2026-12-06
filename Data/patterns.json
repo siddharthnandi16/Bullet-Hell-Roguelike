@@ -5,6 +5,38 @@
       "layers": [
         { "call": "ring(16count, 120speed, basic_pellet)" }
       ]
-    }
+    },
+    {
+      "id": "square_burst",
+      "layers": [
+      { "call": "square(32count, 120speed, 40half_size, basic_pellet)" }
+      ]
+    },
+    {
+      "id": "semicircle",
+      "layers": [
+      { "call": "sector(8count, 120speed, 0start_deg, 180end_deg, basic_pellet)" }
+      ]
+    },
+    {
+      "id": "line",
+      "layers": [
+      { "call": "line(basic_pellet)" }
+      ]
+    },
+    {
+      "id": "sine",
+      "layers": [
+      { "call": "sine_wave(5s duration, basic_pellet)" }
+      ]
+    },
+    {
+  "id": "rectangle_wall",
+  "layers": [
+    { "call": "rectangle(basic_pellet)" }
+  ]
+}
+
+
   ]
 }

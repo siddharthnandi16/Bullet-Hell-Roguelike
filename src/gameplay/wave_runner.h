@@ -8,12 +8,12 @@
 // Tracks progress through one wave's spawn list.
 struct WaveCursor {
     std::size_t next_spawn = 0;        // index of the next SpawnDef to use
-    std::size_t next_owner_index = 0;  // unique index given to each enemy's script
+    std::size_t next_owner_index = 0;  // index given to each enemy's script, used in error messages
 };
 
 // Creates every enemy whose start_frame has been reached. frame is measured from the wave's start.
 void spawn_due_enemies(const WaveDef& wave, int frame, const ContentDatabase& db,
-                       WaveCursor& cursor, std::vector<Enemy>& enemies);
+                       WaveCursor& cursor, EnemyPool& enemies);
 
 // True once every spawn in the wave has been created.
 bool all_spawns_made(const WaveDef& wave, const WaveCursor& cursor);
@@ -22,22 +22,28 @@ bool all_spawns_made(const WaveDef& wave, const WaveCursor& cursor);
 class WaveRunner {
 public:
     WaveRunner(const WaveDef& wave, const ContentDatabase& db);
-    std::vector<Enemy>& enemies() { return enemies_; };
-    // Spawns due enemies, updates them, and records the shots they fired.
+
+    EnemyPool& enemies() { return enemies_; }
+    const EnemyPool& enemies() const { return enemies_; }
+
+    // Spawns due enemies, updates them, and records the shots and pattern starts they produced.
     void tick(const ConditionContext& world);
 
     // True when all spawns are made and no enemies remain, or the timeout is reached.
     bool finished() const;
 
-    const std::vector<Enemy>& enemies() const { return enemies_; }
+    // This frame's output. Valid until the next tick.
     const std::vector<WeaponShot>& shots() const { return shots_; }
+    const std::vector<PatternStart>& pattern_starts() const { return pattern_starts_; }
+
     int wave_frame() const { return wave_frame_; }
 
 private:
     const WaveDef& wave_;
     const ContentDatabase& db_;
     WaveCursor cursor_;
-    std::vector<Enemy> enemies_;
+    EnemyPool enemies_;
     std::vector<WeaponShot> shots_;
+    std::vector<PatternStart> pattern_starts_;
     int wave_frame_ = 0;
 };

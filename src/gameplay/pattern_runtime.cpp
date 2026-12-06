@@ -69,7 +69,7 @@ PatternRuntime::PatternRuntime(std::size_t max_instances) : cap_(max_instances) 
 }
 
 bool PatternRuntime::start(const PatternDef& def, const ContentDatabase& db,
-                           double x, double y, OwnerId owner) {
+                           double x, double y, EnemyHandle owner) {
     if (instances_.size() >= cap_) {
         ++failed_starts_;
         return false;
@@ -90,7 +90,7 @@ bool PatternRuntime::start(const PatternDef& def, const ContentDatabase& db,
 }
 
 void PatternRuntime::update(BulletTracker& tracker,
-                            const std::function<bool(OwnerId)>& owner_alive) {
+                            const std::function<bool(EnemyHandle)>& owner_alive) {
     std::vector<SpawnRequest> scratch;
 
     std::size_t i = 0;
