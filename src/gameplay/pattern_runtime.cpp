@@ -1,5 +1,6 @@
 #include "gameplay/pattern_runtime.h"
 
+#include <cmath>
 #include <utility>
 
 #include "gameplay/pattern_spawn.h"
@@ -29,11 +30,25 @@ int unit_length(const PatternLayer& layer) {
     return layer.length_frames - (layer.repeat - 1) * layer.interval_frames;
 }
 
+// Rotates each request's offset and velocity by the pattern's rotation (cos, sin).
+void rotate_requests(std::vector<SpawnRequest>& requests, double c, double s) {
+    for (SpawnRequest& r : requests) {
+        const double x = r.x;
+        const double y = r.y;
+        r.x = static_cast<float>(c * x - s * y);
+        r.y = static_cast<float>(s * x + c * y);
+        const double vx = r.vx;
+        const double vy = r.vy;
+        r.vx = static_cast<float>(c * vx - s * vy);
+        r.vy = static_cast<float>(s * vx + c * vy);
+    }
+}
+
 // Emits the spawns due on `frame` for a list of nodes.
 // ox, oy is the world position of the parent, including the pattern origin.
 // scratch is reused across calls to avoid an allocation per primitive.
 void emit_nodes(const std::vector<EmitNode>& nodes, int frame, double ox, double oy,
-                BulletTracker& tracker, std::vector<SpawnRequest>& scratch) {
+                double rc, double rs, BulletTracker& tracker, std::vector<SpawnRequest>& scratch) {
     for (const EmitNode& node : nodes) {
         const PatternLayer& layer = *node.layer;
 
@@ -41,8 +56,8 @@ void emit_nodes(const std::vector<EmitNode>& nodes, int frame, double ox, double
         if (since_start < 0) continue;
 
         const int unit = unit_length(layer);
-        const double lx = ox + layer.origin.x;
-        const double ly = oy + layer.origin.y;
+        const double lx = ox + rc * layer.origin.x - rs * layer.origin.y;
+        const double ly = oy + rs * layer.origin.x + rc * layer.origin.y;
 
         // Each repeat starts interval_frames after the previous one.
         for (int k = 0; k < layer.repeat; ++k) {
@@ -53,10 +68,11 @@ void emit_nodes(const std::vector<EmitNode>& nodes, int frame, double ox, double
                 scratch.clear();
                 node.prim->emit(*node.params, local, scratch);
                 if (!scratch.empty()) {
+                    rotate_requests(scratch, rc, rs);
                     spawn_pattern_bullets(tracker, scratch, lx, ly, *node.bullet_type);
                 }
             } else {
-                emit_nodes(node.children, local, lx, ly, tracker, scratch);
+                emit_nodes(node.children, local, lx, ly, rc, rs, tracker, scratch);
             }
         }
     }
@@ -69,7 +85,7 @@ PatternRuntime::PatternRuntime(std::size_t max_instances) : cap_(max_instances) 
 }
 
 bool PatternRuntime::start(const PatternDef& def, const ContentDatabase& db,
-                           double x, double y, OwnerId owner) {
+                           double x, double y, EnemyHandle owner, double rotation_deg) {
     if (instances_.size() >= cap_) {
         ++failed_starts_;
         return false;
@@ -77,8 +93,11 @@ bool PatternRuntime::start(const PatternDef& def, const ContentDatabase& db,
 
     PatternInstance inst;
     inst.def = &def;
-    inst.x = x + def.origin.x;
-    inst.y = y + def.origin.y;
+    const double rad = rotation_deg * 3.14159265358979323846 / 180.0;
+    inst.rot_cos = std::cos(rad);
+    inst.rot_sin = std::sin(rad);
+    inst.x = x + inst.rot_cos * def.origin.x - inst.rot_sin * def.origin.y;
+    inst.y = y + inst.rot_sin * def.origin.x + inst.rot_cos * def.origin.y;
     inst.owner = owner;
     inst.layers.reserve(def.layers.size());
     for (const PatternLayer& layer : def.layers) {
@@ -90,7 +109,7 @@ bool PatternRuntime::start(const PatternDef& def, const ContentDatabase& db,
 }
 
 void PatternRuntime::update(BulletTracker& tracker,
-                            const std::function<bool(OwnerId)>& owner_alive) {
+                            const std::function<bool(EnemyHandle)>& owner_alive) {
     std::vector<SpawnRequest> scratch;
 
     std::size_t i = 0;
@@ -102,7 +121,8 @@ void PatternRuntime::update(BulletTracker& tracker,
             continue;
         }
 
-        emit_nodes(inst.layers, inst.frame, inst.x, inst.y, tracker, scratch);
+        emit_nodes(inst.layers, inst.frame, inst.x, inst.y,
+                   inst.rot_cos, inst.rot_sin, tracker, scratch);
         ++inst.frame;
         ++i;
     }

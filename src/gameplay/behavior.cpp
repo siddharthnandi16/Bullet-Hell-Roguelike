@@ -228,12 +228,62 @@ std::unique_ptr<ScriptStep> build_move_and_shoot(const Command& cmd, const Conte
         throw DataError(where(cmd, "weapon '" + cmd.args[1] +
                                    "' needs a fire_interval_frames greater than zero"));
     }
-
     const int frames = seconds_to_frames(parse_positive(cmd, cmd.args[2]));
     return std::make_unique<MoveAndShootStep>(dir, frames, cmd.args[1],
                                               weapon.fire_interval_frames);
 }
+// Starts a pattern. Only records the request. Spawning happens in the frame update.
+class FirePatternStep : public ScriptStep {
+public:
+    explicit FirePatternStep(const PatternDef* def) : def_(def) {}
 
+    void apply(ActionContext& a, const ConditionContext&) override {
+        a.pattern_requests.push_back(PatternRequest{def_});
+    }
+    bool finished(const ActionContext&, const ConditionContext&) const override {
+        return true;
+    }
+    bool takes_time() const override { return false; }
+
+private:
+    const PatternDef* def_;
+};
+
+std::unique_ptr<ScriptStep> build_fire_pattern(const Command& cmd, const ContentDatabase& db) {
+    auto it = db.patterns.find(cmd.args[0]);
+    if (it == db.patterns.end()) {
+        throw DataError(where(cmd, "unknown pattern '" + cmd.args[0] + "'"));
+    }
+    return std::make_unique<FirePatternStep>(&it->second);
+}
+// Starts a pattern rotated so its 0-degree axis points at the player.
+class FirePatternAimedStep : public ScriptStep {
+public:
+    explicit FirePatternAimedStep(const PatternDef* def) : def_(def) {}
+
+    void apply(ActionContext& a, const ConditionContext& c) override {
+        const float dx = c.player_x - a.x;
+        const float dy = c.player_y - a.y;
+        const float aim_deg = std::atan2(dy, dx) * 180.0f / 3.14159265f;
+        a.pattern_requests.push_back(PatternRequest{def_, aim_deg});
+    }
+    bool finished(const ActionContext&, const ConditionContext&) const override {
+        return true;
+    }
+    bool takes_time() const override { return false; }
+
+private:
+    const PatternDef* def_;
+};
+
+std::unique_ptr<ScriptStep> build_fire_pattern_aimed(const Command& cmd, const ContentDatabase& db) {
+    auto it = db.patterns.find(cmd.args[0]);
+    if (it == db.patterns.end()) {
+        throw DataError(where(cmd, "unknown pattern '" + cmd.args[0] + "'"));
+    }
+    
+    return std::make_unique<FirePatternAimedStep>(&it->second);
+}
 }  // namespace
 
 std::unique_ptr<ScriptStep> make_exit_step() {
@@ -286,6 +336,8 @@ const std::vector<CommandSpec>& command_registry() {
         {"shoot",          1, 1, build_shoot},
         {"shoot_aimed",    1, 1, build_shoot_aimed},
         {"move_and_shoot", 3, 3, build_move_and_shoot},
+        {"fire_pattern", 1, 1, build_fire_pattern},
+        {"fire_pattern_aimed", 1, 1, build_fire_pattern_aimed}
     };
     return table;
 }

@@ -11,7 +11,7 @@
   "start_frame": 60,
   "x": 200,
   "y": 100,
-  "script": "set_speed(40), move_and_shoot(left, basic_blaster, 2), wait(1), move_and_shoot(right, basic_blaster, 2), wait(0.5), shoot_aimed(basic_blaster)",
+  "script": "set_speed(40), fire_pattern_aimed(circle_burst), wait(1), fire_pattern(square_burst),wait(1), fire_pattern(semicircle), wait(1), fire_pattern_aimed(line_aimed), wait(1), fire_pattern(rectangle_wall)",
   "end_behavior": "exit"
 }
   ]

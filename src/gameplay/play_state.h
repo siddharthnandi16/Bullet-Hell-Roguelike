@@ -17,6 +17,8 @@ struct PlayerInput {
 };
 
 // Everything one run of the playing screen needs. The database must outlive it.
+// Member order matters: the constructor initializes db, player_tracker,
+// enemy_tracker, player, and wave in this order. patterns uses its default initializer.
 struct PlayState {
     PlayState(const ContentDatabase& db, const std::string& wave_id);
 
