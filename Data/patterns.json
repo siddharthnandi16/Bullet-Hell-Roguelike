@@ -41,6 +41,16 @@
       "layers": [
       { "call": "line(basic_pellet, 90angle_deg, 0fire_deg)" }
       ]
-    }
+    },
+ {
+  "id": "pinwheel",
+  "layers": [
+    { "call": "sector(30start_deg, 360end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames": 0 },
+    { "call": "sector(60start_deg, 390end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames": 30 },
+    { "call": "sector(90start_deg, 420end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames": 60 },
+    { "call": "sector(120start_deg, 450end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames":90 },
+    { "call": "sector(150start_deg, 480end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames": 120 }
+  ]
+}
   ]
 }
