@@ -28,9 +28,11 @@ void WaveRunner::tick(const ConditionContext& world) {
     ++wave_frame_;
 }
 
-bool WaveRunner::finished() const {
-    if (wave_frame_ >= wave_.timeout_frames) {
-        return true;
-    }
+
+bool WaveRunner::cleared() const {
     return all_spawns_made(wave_, cursor_) && enemies_.empty();
+}
+
+bool WaveRunner::finished() const {
+    return wave_frame_ >= wave_.timeout_frames || cleared();
 }

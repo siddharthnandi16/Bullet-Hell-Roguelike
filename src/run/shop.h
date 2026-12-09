@@ -1,7 +1,8 @@
 #pragma once
 #include <string>
 #include <vector>
-#include "content/upgrades.h"
+
+#include "content/upgrades.h"   // UpgradePool, UpgradeDef
 
 class Run;
 class Rng;
@@ -21,7 +22,7 @@ public:
 
     // Buys one item through Run::buy, which spends currency and records the purchase.
     // Returns false and changes nothing if can_buy is false.
-    bool buy(int index, Run& run);
+   bool buy(int index, Run& run);
 
     bool purchased() const;
 

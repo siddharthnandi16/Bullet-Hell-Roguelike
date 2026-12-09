@@ -57,4 +57,5 @@ private:
     std::optional<WaveRunner> current_;
     bool boss_started_ = false;
     bool boss_defeated_ = false;
+     bool ended_reported_ = false;   // true once tick has reported the current wave's end
 };

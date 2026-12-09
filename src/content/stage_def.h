@@ -37,4 +37,4 @@ struct StageDef {
 
 // Maps the difficulty of the stage before the final stage to an ending.
 // Hard gives Secret. Easy gives Bad.
-Ending select_ending(Difficulty source_difficulty);
+Ending select_ending(Difficulty source_difficulty, bool one_credit);

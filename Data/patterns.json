@@ -51,6 +51,17 @@
     { "call": "sector(120start_deg, 450end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames":90 },
     { "call": "sector(150start_deg, 480end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames": 120 }
   ]
+},
+{
+  "id": "spider_web",
+  "layers": [
+    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 0 },
+    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 60 }, 
+    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 120 },  
+    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 180 },   
+    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 240 },
+    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 300 }
+  ]
 }
   ]
 }
