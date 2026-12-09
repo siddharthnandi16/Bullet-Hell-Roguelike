@@ -45,6 +45,9 @@ Turns the JSON files into plain structs, stored in maps keyed by id. It runs onc
 5. `patterns.json`, then `resolve_patterns` runs (see below)
 6. `enemies.json`, `ships.json`, `upgrades.json`
 7. Every `.json` file in `waves/`
+8. Every `.json` file in `wave_pools/`. Pools refer to waves, so they load after them.
+9. Every `.json` file in `stages/`. Stages refer to pools, so they load after them.
+10. `check_start_and_final` confirms exactly one stage has `is_start` and exactly one has `is_final`.
 
 `content_database.cpp` includes `gameplay/patterns.h` so it can check pattern shape names and parameters at load time. This is the one place where data loading depends on a gameplay header.
 
@@ -62,9 +65,15 @@ Helper functions in the same file:
 | `parse_pattern(node, db)` | Reads one pattern: id, origin, aim, tags, and its layers. |
 | `known_pattern_tags()` | The set of allowed pattern tags. Empty for now, so any tag is rejected. |
 | `resolve_patterns(db)` | Runs after all patterns are parsed. Resolves references, rejects loops, computes each pattern's length, and enforces the nesting limit. Details below. |
+| `parse_difficulty(node)` | Reads `"easy"` or `"hard"` into a `Difficulty`. Anything else is an error. |
+| `parse_variant(node, db)` | Reads one stage variant and checks its pool reference and wave counts. Details below. |
+| `parse_stage(node, db)` | Reads one stage file, checks its variant count and cutscene triggers. Details below. |
+| `weighted_count(pool, difficulty)` | Counts a pool's entries with weight above 0 at one difficulty. |
+| `parse_wave_pool(node, db)` | Reads one wave pool and checks its entries and intro-wave count. Details below. |
+| `check_start_and_final(stages)` | Confirms exactly one start stage and exactly one final stage across all stage files. |
 | `parse_*` | One per file type. Reads the fields, runs range and reference checks, and returns the struct. |
 | `load_table` | Opens a file, reads its array under a given key, and parses each entry. |
-| `wave_files` | Lists the `.json` files in `waves/`, sorted by name. |
+| `json_files_in(dir, folder)` | Lists the `.json` files in a subfolder of `dir`, sorted by name. Throws if the folder is missing. Used for `waves/`, `wave_pools/`, and `stages/`. |
 
 #### Note on `ensure` and optional keys
 
@@ -93,9 +102,35 @@ After this pass, each `PatternDef` has its computed `duration_frames` and `nesti
 
 Scripts are stored as raw JSON text in `script_json` and are not interpreted yet. Stat names, `bomb_type` values, and `special_rules` are not checked yet either. Those checks come when their registries exist.
 
+#### Stage and wave pool checks
+
+These run as the files are read.
+
+Wave pools:
+
+- Each `wave_id` must exist in the loaded waves.
+- A wave can appear only once in a pool.
+- Weights are whole numbers, 0 or more. A missing difficulty means weight 0.
+- Each pool needs at least two difficulty-1 waves with weight above 0 at **both** difficulties. This guarantees the two intro waves can always be picked, even though a given pool may be used at only one difficulty.
+
+Stage variants:
+
+- `wave_pool` must exist in the loaded pools.
+- `min_waves` is at least 2, so both intro waves fit. `max_waves` is at least `min_waves`.
+- The pool must have at least `max_waves` entries with weight above 0 at the variant's difficulty.
+- `requires_no_continue` must be `true` for hard variants and `false` for easy variants.
+
+Stages:
+
+- A stage cannot be both `is_start` and `is_final`.
+- Start and final stages have exactly one variant. Every other stage has exactly two, one easy and one hard.
+- Each cutscene trigger's `after_wave` is between 1 and the shortest `min_waves` among the stage's variants, so the trigger fires in every variant.
+
+Not yet checked: `boss` and `cutscene` references, which need bosses and cutscenes maps; and `background` paths.
+
 ## Data Files
 
-All files are in `Data/`, except `waves/`, which is a subfolder.
+Most files are in `Data/`. The subfolders are `waves/`, `wave_pools/`, and `stages/`.
 
 ### `tuning.json`
 
@@ -251,7 +286,7 @@ One file per wave. Each file is a single object.
 | Field | Meaning |
 |---|---|
 | `id` | Unique name. |
-| `difficulty` | Integer from 1 to 5, independent of the stage's difficulty. |
+| `difficulty` | Integer from 1 to 5. A wave with difficulty 1 is an intro wave: it has one threat type and introduces new enemies. Stage wave pools use this value to order waves and to find the two intro waves. |
 | `base_payout` | Currency before the multiplier. 0 or more. |
 | `par_seconds` | Clear time that earns full speed factor. Must be positive. |
 | `timeout_frames` | The wave ends after this many frames even if enemies remain. Must be positive. |
@@ -265,5 +300,60 @@ Each spawn has:
 | `enemy` | Enemy id from `enemies.json`. |
 | `start_frame` | Frame at which it appears. At least 0 and below `timeout_frames`. |
 | `x`, `y` | Starting position in cells. |
-| `script` | The enemy's behavior: `end` (`stop` or `restart`) and `steps`. Stored as raw JSON for now, and its format is not finalized. |
-| `end_behavior` | Not yet interpreted. |
+| `script` | The enemy's behavior, as a string of comma-separated commands such as `set_speed(40), fire_pattern(ring), wait(1)`. Stored as text and parsed later by the behavior loader, so syntax errors in it are not caught at load yet. |
+| `end_behavior` | Not yet interpreted. Defaults to `exit`. |
+
+### `wave_pools/*.json`
+
+One file per pool. A pool is the set of waves a stage variant can draw from, with a weight per difficulty. Weight 0 means the wave is never picked at that difficulty.
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique name. Stage variants refer to it through `wave_pool`. |
+| `entries` | List of wave entries. |
+
+Each entry:
+
+| Field | Meaning |
+|---|---|
+| `wave_id` | Wave id from `waves/`. Must exist, and may appear only once in the pool. |
+| `weight` | Object with `easy` and `hard` whole numbers, 0 or more. A missing key means 0. |
+
+Each pool needs at least two difficulty-1 waves with weight above 0 at both `easy` and `hard`.
+
+Waves are chosen from a pool and ordered by their `difficulty`, so the stage gets harder over time. The first two picks are always difficulty 1. Selection is declared in `wave_pool.h` but not implemented yet.
+
+### `stages/*.json`
+
+One file per stage. Each file is a single object.
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique name. |
+| `name` | Display name. |
+| `background` | Path to the background image. Not checked yet. |
+| `is_start` | True for stage 1. Exactly one stage must have this. |
+| `is_final` | True for the final stage. Exactly one stage must have this. Cannot be combined with `is_start`. |
+| `variants` | Start and final stages have one variant. Every other stage has two, one `easy` and one `hard`. |
+| `cutscene_triggers` | List of cutscene triggers. May be empty. |
+
+Each variant:
+
+| Field | Meaning |
+|---|---|
+| `difficulty` | `"easy"` or `"hard"`. |
+| `wave_pool` | Pool id from `wave_pools/`. |
+| `boss` | Boss id. Not checked yet, because bosses are not loaded yet. |
+| `min_waves`, `max_waves` | Range the wave count is drawn from. `min_waves` is at least 2. `max_waves` is at least `min_waves`, and the pool needs that many entries with weight above 0 at this difficulty. |
+| `requires_no_continue` | Must be `true` for hard variants and `false` for easy variants. |
+
+Each cutscene trigger:
+
+| Field | Meaning |
+|---|---|
+| `after_wave` | Fires after the wave at this 1-based position in the stage's sequence ends cleared. Must be between 1 and the shortest `min_waves` among the stage's variants. |
+| `cutscene` | Cutscene id. Not checked yet, because cutscenes are not loaded yet. |
+
+### Not yet loaded
+
+These files are described in the design docs but the loader does not read them yet: `bosses/*.json`, `cutscenes/*.json`, `map.json`, and `endings.json`. Stage `boss` and `cutscene` references will be checked against them once they load.
