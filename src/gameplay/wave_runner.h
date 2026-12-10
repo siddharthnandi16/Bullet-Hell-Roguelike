@@ -37,6 +37,7 @@ public:
     const std::vector<PatternStart>& pattern_starts() const { return pattern_starts_; }
 
     int wave_frame() const { return wave_frame_; }
+      bool cleared() const;
 
 private:
     const WaveDef& wave_;

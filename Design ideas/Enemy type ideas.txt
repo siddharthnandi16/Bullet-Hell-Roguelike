@@ -1,0 +1,50 @@
+1. Type: Space Spider Bio-Ships
+Stage: 2
+Blurb: Spiders that use webs and acid spit attacks. A hive mind swarm that seeks to increase biomass by consuming living beings.
+Enemy types: Webbers, Spitters, Laser
+Webbers: Concentric circle, slow moving bullets, zones the players
+Spitters: Shoots fast bullets straight forward or aims at them
+Laser: Tracks the player, forces them to keep moving
+Boss: Arachne, the spider queen, combines all three attack types
+2. Type: Giant Army Ants(Myrmidons)
+Stage: 1
+Blurb: Army ants, strong discipline, ordered formation, many troop types
+Enemy type: Rifleman, Shotgunner, Shrapnel Bombs
+Rifleman: Shoots straight forward
+Shotgunner: Aimed cone
+Shrapnel bombs: Explode into bullets
+Boss: Patroclus, Combines all attack types
+3. Type: Astral Dragons
+Stage: 5
+Blurb: Dragons with many different types of elemental attacks
+Enemy types: Fire, Storm
+Fire: Red colour, aimed, fast, messy(many different bullet types in one shot, covers wide area)
+Storm: Combination of rain and lighting. Rain: slow blue bullets that move randomly and zone the player. Lightning: Fast teal lasers that track the player
+Ice: Hailstorm-themed attacks, icy breath that slows the player no matter what, random falling icicles
+Boss: Dragon King, combines all attack types
+4. Type: Sirens
+Stage: 3
+Blurb: Sirens with sound based attacks(chaotic and wide ranging), bullets change properties mid air
+Enemy types: Singer, Lurer, Refrain, Swell
+Singer: Fast circles
+Lurer: Slow aimed orbs that burst into more circles
+Refrain: Aimed line, bullets change into different types mid-air
+Tempo Shift gimmick: Many bullets will change speed or size mid-air(example: bullets start slow and suddenly speed up).
+Swell: Grows in size as it travels, explodes into a ring upon hitting the bottom of the screen
+Boss: Siren Queen, combines all attacks
+5. Type: Space Kraken
+Stage: 4
+Blurb: A monster of the void that attacks spaceships
+Enemy types: Terror, Ink-squid
+Terror: Attacks from below and spawns bubble-like bullets that move randomly
+6. Type: Vampire
+Stage: 6 (final)
+Blurb: A bloodsucking monster of the night. Tricked all other monsters in fighting for it
+Stage consists of a short rush of other enemy types followed by the final boss.
+Attacks: Blood Rain, Bat Swarm, Nightfall, Vampire Fang
+
+
+
+
+
+

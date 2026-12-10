@@ -124,11 +124,8 @@ Drawing reads state and never changes it.
 
 ## Known Limitations
 
-- Enemy bullets do not hit the player yet. The player has no lives, and the HUD shows nothing.
 - The wave-finished case is a placeholder. The game does not move to another wave or stage.
-- The title screen is the only screen that works. `Shop`, `Paused`, and `Map_Screen` are not implemented.
 - The window's initial size (858 × 721) is the smallest size with no unused space at the current layout. Other sizes show a gap.
-- Resizing rescales drawing only. Gameplay positions stay in logic units.
 
 ## Change Log
 

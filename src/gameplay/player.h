@@ -23,6 +23,8 @@ class Player{
 
     // Looks up the weapon and its bullet type by id, then adds a slot for it.
     void add_weapon(const std::string& weapon_id, const ContentDatabase& db);
+    // Applies an upgrade's effects to this player. Only add_weapon is handled so far.
+    void add_upgrade(const UpgradeDef& upgrade, const ContentDatabase& db);
 
     // Call once per frame. Every weapon whose cooldown is ready fires.
     void update_shooting(bool fire_held);

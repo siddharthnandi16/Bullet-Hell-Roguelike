@@ -1,4 +1,6 @@
 #pragma once
+#include "content/stage_def.h"
+#include "content/wave_pool.h"
 #include <optional>
 #include <cstdint>
 #include <map>
@@ -164,6 +166,8 @@ struct ContentDatabase {
     std::map<std::string, ShipDef> ships;
     std::map<std::string, UpgradeDef> upgrades;
     std::map<std::string, WaveDef> waves;
+     std::map<std::string, WavePool> wave_pools;
+    std::map<std::string, StageDef> stages;
 };
 
 // Loads every file under dir (for example "Data"). Throws DataError on the first problem.

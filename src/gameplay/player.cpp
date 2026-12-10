@@ -121,3 +121,17 @@ int Player::get_height() const {
 int Player::get_current_lives() const{
 return current_lives;
 }
+//Function to add upgrades, currently incomplete
+void Player::add_upgrade(const UpgradeDef& upgrade, const ContentDatabase& db) {
+    for (const UpgradeEffect& effect : upgrade.effects) {
+        switch (effect.type) {
+        case EffectType::GrantWeapon:
+            add_weapon(effect.target, db);
+            break;
+        // TODO: stat_change, grant_special, raise_main_weapon_level and grant_life
+        // are not applied yet. Player has no stat, special, or life handling.
+        default:
+            break;
+        }
+    }
+}

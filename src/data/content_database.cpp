@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <cstdio>
 
 namespace fs = std::filesystem;
 
@@ -552,6 +553,194 @@ WaveDef parse_wave(const JsonNode& n, const ContentDatabase& db) {
     return w;
 }
 
+// ---- Wave pools ----
+
+std::size_t weighted_count(const WavePool& pool, Difficulty d) {
+    std::size_t count = 0;
+    for (const WavePoolEntry& e : pool.entries)
+        if (e.weight.at(d) > 0) ++count;
+    return count;
+}
+
+WavePool parse_wave_pool(const JsonNode& n, const ContentDatabase& db) {
+    n.require_only({"id", "entries"});
+    WavePool pool;
+    pool.id = n.get_string("id");
+
+    std::set<std::string> seen;
+    for (const JsonNode& e : n.get_array("entries")) {
+        e.require_only({"wave_id", "weight"});
+        WavePoolEntry entry;
+        entry.wave_id = e.get_string("wave_id");
+        require_ref(db.waves, e, entry.wave_id, "wave");
+        ensure(seen.insert(entry.wave_id).second, e,
+               "wave '" + entry.wave_id + "' is listed twice in this pool");
+
+        const JsonNode weight = e.child("weight");
+        weight.require_only({"easy", "hard"});
+        // A missing difficulty means weight 0: the wave is never picked at that difficulty.
+        entry.weight[Difficulty::Easy] = weight.has("easy") ? weight.get_int("easy") : 0;
+        entry.weight[Difficulty::Hard] = weight.has("hard") ? weight.get_int("hard") : 0;
+        ensure(entry.weight[Difficulty::Easy] >= 0 && entry.weight[Difficulty::Hard] >= 0,
+               weight, "weights must be 0 or more");
+        pool.entries.push_back(std::move(entry));
+    }
+
+    // Each difficulty needs two intro waves (difficulty 1), so the first two slots
+    // can always be filled.
+    for (Difficulty d : {Difficulty::Easy, Difficulty::Hard}) {
+        int intro = 0;
+        for (const WavePoolEntry& entry : pool.entries)
+            if (entry.weight.at(d) > 0 && db.waves.at(entry.wave_id).difficulty == 1) ++intro;
+        ensure(intro >= 2, n,
+               "needs at least two intro waves (difficulty 1) with weight > 0 on " +
+               std::string(d == Difficulty::Easy ? "easy" : "hard"));
+    }
+    return pool;
+}
+
+// ---- Stages ----
+
+Difficulty parse_difficulty(const JsonNode& n) {
+    const std::string d = n.as_string();
+    if (d == "easy") return Difficulty::Easy;
+    if (d == "hard") return Difficulty::Hard;
+    n.fail("difficulty must be \"easy\" or \"hard\"");
+}
+
+StageVariant parse_variant(const JsonNode& n, const ContentDatabase& db) {
+    n.require_only({"difficulty", "wave_pool", "boss", "min_waves", "max_waves",
+                    "requires_no_continue"});
+    StageVariant v;
+    v.difficulty = parse_difficulty(n.child("difficulty"));
+    v.wave_pool_id = n.get_string("wave_pool");
+    require_ref(db.wave_pools, n, v.wave_pool_id, "wave pool");
+    v.boss_id = n.get_string("boss");  // checked against db.bosses once bosses load
+    v.min_waves = n.get_int("min_waves");
+    v.max_waves = n.get_int("max_waves");
+    ensure(v.min_waves >= 2, n.child("min_waves"), "must be at least 2 so both intro waves fit");
+    ensure(v.max_waves >= v.min_waves, n.child("max_waves"), "must be at least min_waves");
+
+    const WavePool& pool = db.wave_pools.at(v.wave_pool_id);
+    ensure(weighted_count(pool, v.difficulty) >= static_cast<std::size_t>(v.max_waves),
+           n.child("max_waves"),
+           "wave pool '" + v.wave_pool_id + "' has fewer waves with weight > 0 than max_waves");
+
+    v.requires_no_continue = n.get_bool("requires_no_continue");
+    ensure(v.requires_no_continue == (v.difficulty == Difficulty::Hard),
+           n.child("requires_no_continue"),
+           "hard variants must require no continue, easy variants must not");
+    return v;
+}
+
+StageDef parse_stage(const JsonNode& n, const ContentDatabase& db) {
+    n.require_only({"id", "name", "background", "is_start", "is_final",
+                    "variants", "cutscene_triggers", "next_stage"});
+    StageDef s;
+    s.id = n.get_string("id");
+    s.name = n.get_string("name");
+    s.background = n.get_string("background");
+    s.is_start = n.get_bool("is_start");
+    s.is_final = n.get_bool("is_final");
+    ensure(!(s.is_start && s.is_final), n, "a stage cannot be both start and final");
+        const JsonNode next = n.child("next_stage");
+    if (next.as_raw() == "null") {
+        ensure(s.is_final, next, "only the final stage may have next_stage null");
+    } else {
+        ensure(!s.is_final, next, "the final stage must have next_stage null");
+        s.next_stage = next.as_string();
+        ensure(!s.next_stage.empty(), next, "next_stage must not be empty");
+    }
+
+    for (const JsonNode& v : n.get_array("variants"))
+        s.variants.push_back(parse_variant(v, db));
+
+    // Start and final stages have one variant. Every other stage has one easy and one hard.
+    const std::size_t expected = (s.is_start || s.is_final) ? 1 : 2;
+    ensure(s.variants.size() == expected, n.child("variants"),
+           expected == 1 ? "start and final stages need exactly 1 variant"
+                         : "this stage needs exactly 2 variants, one easy and one hard");
+    if (expected == 2)
+        ensure(s.variants[0].difficulty != s.variants[1].difficulty, n.child("variants"),
+               "the two variants must differ in difficulty");
+
+    // A trigger must fire in every variant, so it has to come no later than the
+    // shortest variant's min_waves.
+    int shortest = s.variants.front().min_waves;
+    for (const StageVariant& v : s.variants) shortest = std::min(shortest, v.min_waves);
+
+    for (const JsonNode& t : n.get_array("cutscene_triggers")) {
+        t.require_only({"after_wave", "cutscene"});
+        CutsceneTrigger trig;
+        trig.after_wave = t.get_int("after_wave");
+        trig.cutscene_id = t.get_string("cutscene");  // checked against db.cutscenes once they load
+        ensure(trig.after_wave >= 1 && trig.after_wave <= shortest, t.child("after_wave"),
+               "must be between 1 and the shortest variant's min_waves");
+        s.cutscene_triggers.push_back(std::move(trig));
+    }
+    return s;
+}
+
+void check_start_and_final(const std::map<std::string, StageDef>& stages) {
+    int starts = 0;
+    int finals = 0;
+    for (const auto& [id, s] : stages) {
+        if (s.is_start) ++starts;
+        if (s.is_final) ++finals;
+    }
+    if (starts != 1)
+        throw DataError("stages folder: expected exactly one start stage, found " +
+                        std::to_string(starts));
+    if (finals != 1)
+        throw DataError("stages folder: expected exactly one final stage, found " +
+                        std::to_string(finals));
+}
+//Throws error on invalid stage order data, warns for unreachable stages but does not error
+void check_progression(const std::map<std::string, StageDef>& stages) {
+    // Every next_stage must name a real stage. Run this first, so the walks below can use stages.at().
+    for (const auto& [id, s] : stages) {
+        if (!s.next_stage.empty() && stages.count(s.next_stage) == 0)
+            throw DataError("stage '" + id + "': next_stage '" + s.next_stage +
+                            "' does not name a stage");
+    }
+
+    // Each stage has at most one outgoing edge, so a walk from any stage either
+    // reaches the final stage or enters a cycle. Check every stage, not only the main path.
+    // 0 = unseen, 1 = on the current walk, 2 = finished.
+    std::map<std::string, int> state;
+    for (const auto& [id, s] : stages) {
+        if (state[id] != 0) continue;
+        std::vector<std::string> walk;
+        const StageDef* cur = &s;
+        while (cur != nullptr && state[cur->id] == 0) {
+            state[cur->id] = 1;
+            walk.push_back(cur->id);
+            cur = cur->is_final ? nullptr : &stages.at(cur->next_stage);
+        }
+        if (cur != nullptr && state[cur->id] == 1)
+            throw DataError("stages: progression loops back to '" + cur->id + "'");
+        for (const std::string& w : walk) state[w] = 2;
+    }
+
+    // The cycle check passed, so this walk from the start stage must reach the final stage.
+    const StageDef* start = nullptr;
+    for (const auto& [id, s] : stages) if (s.is_start) start = &s;
+
+    std::set<std::string> on_path;
+    for (const StageDef* cur = start; cur != nullptr;
+         cur = cur->is_final ? nullptr : &stages.at(cur->next_stage)) {
+        on_path.insert(cur->id);
+    }
+
+    // Stages off the progression can never be unlocked. Warn, but keep loading.
+    for (const auto& [id, s] : stages) {
+        if (on_path.count(id) == 0)
+            std::fprintf(stderr,
+                         "warning: stage '%s' is not on the progression from the start stage and can never be unlocked\n",
+                         id.c_str());
+    }
+}
+
 void check_bullet_children(const ContentDatabase& db) {
     for (const auto& [id, bullet] : db.bullet_types)
         for (const std::string& child : bullet.children)
@@ -594,13 +783,13 @@ void load_table(const std::string& path, const char* key,
 
 namespace {
 
-std::vector<fs::path> wave_files(const std::string& dir) {
-    const fs::path wave_dir = fs::path(dir) / "waves";
-    if (!fs::is_directory(wave_dir))
-        throw DataError(wave_dir.string() + ": missing waves folder");
+std::vector<fs::path> json_files_in(const std::string& dir, const char* folder) {
+    const fs::path sub = fs::path(dir) / folder;
+    if (!fs::is_directory(sub))
+        throw DataError(sub.string() + ": missing " + folder + " folder");
 
     std::vector<fs::path> files;
-    for (const auto& entry : fs::directory_iterator(wave_dir))
+    for (const auto& entry : fs::directory_iterator(sub))
         if (entry.path().extension() == ".json") files.push_back(entry.path());
     std::sort(files.begin(), files.end());
     return files;
@@ -640,11 +829,27 @@ ContentDatabase load_content_database(const std::string& dir) {
     load_table(dir + "/upgrades.json", "upgrades", db.upgrades,
                [&](const JsonNode& n) { return parse_upgrade(n, db); });
 
-    for (const fs::path& file : wave_files(dir)) {
+    for (const fs::path& file : json_files_in(dir, "waves")) {
         with_json_file(file.string(), [&](const JsonNode& n) {
             add_unique(db.waves, parse_wave(n, db), n.where());
         });
     }
+
+    // Pools refer to waves, and stages refer to pools, so they load in that order.
+    for (const fs::path& file : json_files_in(dir, "wave_pools")) {
+        with_json_file(file.string(), [&](const JsonNode& n) {
+            add_unique(db.wave_pools, parse_wave_pool(n, db), n.where());
+        });
+    }
+
+    // Once bosses and cutscenes load, they must load before this block.
+    for (const fs::path& file : json_files_in(dir, "stages")) {
+        with_json_file(file.string(), [&](const JsonNode& n) {
+            add_unique(db.stages, parse_stage(n, db), n.where());
+        });
+    }
+    check_start_and_final(db.stages);
+     check_progression(db.stages);
 
     return db;
 }

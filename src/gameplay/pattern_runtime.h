@@ -35,7 +35,6 @@ struct PatternInstance {
 class PatternRuntime {
 public:
     explicit PatternRuntime(std::size_t max_instances);
-
     // Starts a pattern at (x, y) for the given owner enemy.
     // Returns false if the instance cap is full. Failures are counted.
     bool start(const PatternDef& def, const ContentDatabase& db,
@@ -50,6 +49,9 @@ public:
 
     std::size_t active_count() const { return instances_.size(); }
     std::size_t failed_starts() const { return failed_starts_; }
+    // Removes every active instance. Bullets already fired are not touched here.
+    // failed_starts() is kept, so the count covers the whole run.
+    void clear() { instances_.clear(); }
 
 private:
     void remove_at(std::size_t i);

@@ -1,0 +1,19 @@
+{
+  "id": "stage_01",
+  "name": "Placeholder Start",
+  "background": "backgrounds/placeholder.png",
+  "is_start": true,
+  "is_final": false,
+  "next_stage": "stage_02",
+  "variants": [
+    {
+      "difficulty": "easy",
+      "wave_pool": "placeholder_pool",
+      "boss": "placeholder_boss",
+      "min_waves": 2,
+      "max_waves": 2,
+      "requires_no_continue": false
+    }
+  ],
+  "cutscene_triggers": []
+}

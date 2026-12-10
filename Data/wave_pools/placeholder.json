@@ -1,1 +1,7 @@
-{}
+{
+  "id": "placeholder_pool",
+  "entries": [
+    { "wave_id": "placeholder",   "weight": { "easy": 1, "hard": 1 } },
+    { "wave_id": "placeholder_b", "weight": { "easy": 1, "hard": 1 } }
+  ]
+}
