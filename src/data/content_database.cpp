@@ -13,6 +13,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <cstdio>
 
 namespace fs = std::filesystem;
 
@@ -634,7 +635,7 @@ StageVariant parse_variant(const JsonNode& n, const ContentDatabase& db) {
 
 StageDef parse_stage(const JsonNode& n, const ContentDatabase& db) {
     n.require_only({"id", "name", "background", "is_start", "is_final",
-                    "variants", "cutscene_triggers"});
+                    "variants", "cutscene_triggers", "next_stage"});
     StageDef s;
     s.id = n.get_string("id");
     s.name = n.get_string("name");
@@ -642,6 +643,14 @@ StageDef parse_stage(const JsonNode& n, const ContentDatabase& db) {
     s.is_start = n.get_bool("is_start");
     s.is_final = n.get_bool("is_final");
     ensure(!(s.is_start && s.is_final), n, "a stage cannot be both start and final");
+        const JsonNode next = n.child("next_stage");
+    if (next.as_raw() == "null") {
+        ensure(s.is_final, next, "only the final stage may have next_stage null");
+    } else {
+        ensure(!s.is_final, next, "the final stage must have next_stage null");
+        s.next_stage = next.as_string();
+        ensure(!s.next_stage.empty(), next, "next_stage must not be empty");
+    }
 
     for (const JsonNode& v : n.get_array("variants"))
         s.variants.push_back(parse_variant(v, db));
@@ -685,6 +694,51 @@ void check_start_and_final(const std::map<std::string, StageDef>& stages) {
     if (finals != 1)
         throw DataError("stages folder: expected exactly one final stage, found " +
                         std::to_string(finals));
+}
+//Throws error on invalid stage order data, warns for unreachable stages but does not error
+void check_progression(const std::map<std::string, StageDef>& stages) {
+    // Every next_stage must name a real stage. Run this first, so the walks below can use stages.at().
+    for (const auto& [id, s] : stages) {
+        if (!s.next_stage.empty() && stages.count(s.next_stage) == 0)
+            throw DataError("stage '" + id + "': next_stage '" + s.next_stage +
+                            "' does not name a stage");
+    }
+
+    // Each stage has at most one outgoing edge, so a walk from any stage either
+    // reaches the final stage or enters a cycle. Check every stage, not only the main path.
+    // 0 = unseen, 1 = on the current walk, 2 = finished.
+    std::map<std::string, int> state;
+    for (const auto& [id, s] : stages) {
+        if (state[id] != 0) continue;
+        std::vector<std::string> walk;
+        const StageDef* cur = &s;
+        while (cur != nullptr && state[cur->id] == 0) {
+            state[cur->id] = 1;
+            walk.push_back(cur->id);
+            cur = cur->is_final ? nullptr : &stages.at(cur->next_stage);
+        }
+        if (cur != nullptr && state[cur->id] == 1)
+            throw DataError("stages: progression loops back to '" + cur->id + "'");
+        for (const std::string& w : walk) state[w] = 2;
+    }
+
+    // The cycle check passed, so this walk from the start stage must reach the final stage.
+    const StageDef* start = nullptr;
+    for (const auto& [id, s] : stages) if (s.is_start) start = &s;
+
+    std::set<std::string> on_path;
+    for (const StageDef* cur = start; cur != nullptr;
+         cur = cur->is_final ? nullptr : &stages.at(cur->next_stage)) {
+        on_path.insert(cur->id);
+    }
+
+    // Stages off the progression can never be unlocked. Warn, but keep loading.
+    for (const auto& [id, s] : stages) {
+        if (on_path.count(id) == 0)
+            std::fprintf(stderr,
+                         "warning: stage '%s' is not on the progression from the start stage and can never be unlocked\n",
+                         id.c_str());
+    }
 }
 
 void check_bullet_children(const ContentDatabase& db) {
@@ -795,6 +849,7 @@ ContentDatabase load_content_database(const std::string& dir) {
         });
     }
     check_start_and_final(db.stages);
+     check_progression(db.stages);
 
     return db;
 }

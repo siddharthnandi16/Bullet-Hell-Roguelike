@@ -28,6 +28,7 @@ struct StageDef {
     std::string background;
     bool is_start = false;      // stage 1: one variant
     bool is_final = false;      // final stage: one variant
+     std::string next_stage; //Empty only on final stage
     std::vector<StageVariant> variants;          // 1 for start and final, 2 otherwise
     std::vector<CutsceneTrigger> cutscene_triggers;
 

@@ -2,12 +2,13 @@
 #include <set>
 #include <string>
 
-#include "data/content_database.h"   // UpgradeDef, ContentDatabase
+#include "data/content_database.h"   // UpgradeDef, ContentDatabase, StageDef
+#include "run/progression.h"
 
 class Player;
 
-// Placeholder until run state and the currency system exist.
-// Records which upgrades were bought. The player's granted inventory is derived from `bought`.
+// Run state for one playthrough. Owns the stage progression and records which upgrades were bought.
+// The player's granted inventory is derived from `bought`.
 class Run {
 public:
     // The run refers to the player and the database; the caller keeps both alive.
@@ -28,7 +29,20 @@ public:
     // (the ship's starting weapon is set up by the caller, not removed here).
     void rebuild_inventory();
 
+    // Starts a stage visit. Returns false if the stage is locked, or if it is a
+    // replay and the player has too few lives. A replay costs one life.
+    // The caller must call this before building the stage plan.
+    bool begin_stage(const std::string& stage_id);
+
+    // Single hookup for a finished boss, whether it hit 0 HP or timed out.
+    // Both count as a clear. Call this once per stage visit.
+    void on_stage_cleared(const StageDef& stage, Difficulty played);
+
+    Progression& progression() { return progression_; }
+    const Progression& progression() const { return progression_; }
+
 private:
     Player& player_;
     const ContentDatabase& db_;
+    Progression progression_;   // declared after db_, so it is built from a valid db
 };

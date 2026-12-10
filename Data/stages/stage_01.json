@@ -4,6 +4,7 @@
   "background": "backgrounds/placeholder.png",
   "is_start": true,
   "is_final": false,
+  "next_stage": "stage_02",
   "variants": [
     {
       "difficulty": "easy",
