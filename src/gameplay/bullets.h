@@ -35,6 +35,8 @@ public:
     std::size_t size() const { return bullets_.size(); }
     std::size_t failed_spawns() const { return failed_spawns_; }
     std::vector<BulletHit> collide(const std::vector<Circle>& targets);
+    // Removes every bullet. failed_spawns() is kept, so the count covers the whole run.
+    void clear() { bullets_.clear(); }
 private:
     void remove_at(std::size_t i);   // swap-with-last removal
     bool off_screen(const RectBullet& b) const;

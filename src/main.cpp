@@ -11,7 +11,8 @@
 #include <algorithm>
 #include <optional>
 
-enum class Screen { Title, Playing, Shop, Paused, Map_Screen };
+// Title: the menu. Run: a run is in progress, and step says which screen it is on.
+enum class Screen { Title, Run };
 
 // Button is laid out in screen space, centered on the window.
 Rectangle StartButtonRect(int winW, int winH) {
@@ -24,7 +25,7 @@ void DrawTitle(int winW, int winH, Rectangle button, bool hovered) {
 
     const char* title = "BULLET-HELL ROGUELIKE";
     int titleSize = 40;
-    DrawText(title, (winW - MeasureText(title, titleSize)) / 2, winH * 0.3f,
+    DrawText(title, (winW - MeasureText(title, titleSize)) / 2, (int)(winH * 0.3f),
              titleSize, { 80, 200, 255, 255 });
 
     Color fill = hovered ? Color{ 40, 90, 120, 255 } : Color{ 20, 50, 70, 255 };
@@ -50,6 +51,21 @@ void DrawHudFrame(const Layout& l) {
              { 80, 200, 255, 255 });                           // separator
 }
 
+// Placeholder for the screens not drawn yet: results, shop, stage select, ending.
+void DrawPlaceholderScreen(int winW, int winH, const char* heading, const char* hint) {
+    const int headingSize = 32;
+    const int hintSize = 20;
+    DrawText(heading, (winW - MeasureText(heading, headingSize)) / 2, (int)(winH * 0.3f),
+             headingSize, { 80, 200, 255, 255 });
+    DrawText(hint, (winW - MeasureText(hint, hintSize)) / 2, (int)(winH * 0.45f),
+             hintSize, WHITE);
+}
+
+const char* EndingHeading(const PlayState& play) {
+    if (!play.ending) return "ENDING";
+    return *play.ending == Ending::Secret ? "SECRET ENDING" : "BAD ENDING";
+}
+
 int main() {
     InitWindow(858, 721, "Bullet-Hell Roguelike");
     SetWindowState(FLAG_WINDOW_RESIZABLE);
@@ -72,22 +88,34 @@ int main() {
         if (screen == Screen::Title) {
             const bool clicked = hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
             if (IsKeyPressed(KEY_ENTER) || clicked) {
-                play.emplace(db, "placeholder");
-                screen = Screen::Playing;
+                play.emplace(db);
+                screen = Screen::Run;
             }
-        } else if (screen == Screen::Playing) {
-            const Direction dir = read_direction();
+        } else if (play) {
+            switch (play->step) {
+                case RunStep::Stage: {
+                    const Direction dir = read_direction();
 
-            PlayerInput input;
-            input.dx = dir.dx;
-            input.dy = dir.dy;
-            input.moving_diagonally = dir.moving_diagonally;
-            input.slow_mode = dir.slow_mode;
-            input.fire_held = IsKeyDown(KEY_SPACE);
+                    PlayerInput input;
+                    input.dx = dir.dx;
+                    input.dy = dir.dy;
+                    input.moving_diagonally = dir.moving_diagonally;
+                    input.slow_mode = dir.slow_mode;
+                    input.fire_held = IsKeyDown(KEY_SPACE);
 
-            update_playing(*play, input, dt);
-
-            if (play->wave.finished()) { /* Will hold code for moving to the next wave */ }
+                    update_stage(*play, input, dt);
+                    break;
+                }
+                case RunStep::Over:
+                    play.reset();
+                    screen = Screen::Title;
+                    break;
+                default:
+                    if (IsKeyPressed(KEY_ENTER)) {
+                        confirm(*play);
+                    }
+                    break;
+            }
         }
 
         BeginDrawing();
@@ -95,12 +123,34 @@ int main() {
         if (screen == Screen::Title) {
             DrawTitle(winW, winH, button, hovered);
         } else if (play) {
-            DrawPlayfieldFrame(layout);
-            DrawHudFrame(layout);
-            draw_player(play->player, layout);
-            draw_bullets(play->player_tracker, layout, db.palette);
-            draw_bullets(play->enemy_tracker, layout, db.palette);
-            draw_enemies(play->wave.enemies(), layout);
+            switch (play->step) {
+                case RunStep::Stage:
+                    DrawPlayfieldFrame(layout);
+                    DrawHudFrame(layout);
+                    draw_player(play->player, layout);
+                    draw_bullets(play->player_tracker, layout, db.palette);
+                    draw_bullets(play->enemy_tracker, layout, db.palette);
+                    if (play->stage && !play->stage->wave_ended()) {
+                        draw_enemies(play->stage->enemies(), layout);
+                    }
+                    break;
+                case RunStep::StageSelect:
+                    DrawPlaceholderScreen(winW, winH, "STAGE SELECT",
+                                          "Press Enter to start the next stage");
+                    break;
+                case RunStep::Results:
+                    DrawPlaceholderScreen(winW, winH, "RESULTS", "Press Enter to continue");
+                    break;
+                case RunStep::Shop:
+                    DrawPlaceholderScreen(winW, winH, "SHOP", "Press Enter to leave");
+                    break;
+                case RunStep::Ending:
+                    DrawPlaceholderScreen(winW, winH, EndingHeading(*play),
+                                          "Press Enter to return to the title");
+                    break;
+                case RunStep::Over:
+                    break;
+            }
         }
         EndDrawing();
     }
