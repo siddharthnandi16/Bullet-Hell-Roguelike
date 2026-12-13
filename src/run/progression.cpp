@@ -1,20 +1,19 @@
 #include "run/progression.h"
 
 #include <stdexcept>
-#include <string>
 
-#include "content/stage_def.h"
-#include "data/content_database.h"
 namespace {
+
 // A replay costs one life. At one life it would end the run, so it is blocked.
 constexpr int kReplayLifeCost = 1;
 constexpr int kMinLivesToReplay = kReplayLifeCost + 1;
+
 }  // namespace
 
 Progression::Progression(const ContentDatabase& db) {
     const StageDef* start = nullptr;
-    for (const auto& [id, stage] : db.stages) {
-        if (stage.is_start) start = &stage;
+    for (const auto& entry : db.stages) {
+        if (entry.second.is_start) start = &entry.second;
     }
     // check_start_and_final runs at load, so a start stage always exists.
     if (start == nullptr)
@@ -39,10 +38,16 @@ bool Progression::is_replay(const std::string& stage_id) const {
     return cleared_.count(stage_id) > 0;
 }
 
+StageStatus Progression::stage_status(const std::string& stage_id, int lives) const {
+    if (!is_unlocked(stage_id)) return StageStatus::Locked;
+    if (!is_replay(stage_id)) return StageStatus::Selectable;
+    if (lives < kMinLivesToReplay) return StageStatus::NotEnoughLives;
+    return StageStatus::Replay;
+}
+
 bool Progression::can_start(const std::string& stage_id, int lives) const {
-    if (!is_unlocked(stage_id)) return false;
-    if (!is_replay(stage_id)) return true;
-    return lives >= kMinLivesToReplay;
+    const StageStatus status = stage_status(stage_id, lives);
+    return status == StageStatus::Selectable || status == StageStatus::Replay;
 }
 
 void Progression::on_stage_cleared(const StageDef& stage, Difficulty played) {

@@ -54,26 +54,8 @@ bool resolve_enemy_hits(BulletTracker& enemy_bullets, Player& player) {
     return true;
 }
 
-// Placeholder: picks the next stage without the stage select screen.
-// Takes the first stage that can start, preferring one not yet cleared.
-bool choose_next_stage(const PlayState& s, std::string& out_id, Difficulty& out_d) {
-    const Progression& p = s.run.progression();
-    const int lives = s.player.get_current_lives();
-
-    const StageDef* pick = nullptr;
-    for (const auto& [id, stage] : s.db.stages) {
-        if (!p.can_start(id, lives)) continue;
-        if (pick == nullptr || (p.is_replay(pick->id) && !p.is_replay(id))) pick = &stage;
-    }
-    if (pick == nullptr) return false;
-
-    out_id = pick->id;
-    out_d = pick->variant(Difficulty::Easy) != nullptr ? Difficulty::Easy
-                                                       : pick->variants.front().difficulty;
-    return true;
-}
-
 // Starts a stage visit. Returns false if the variant is missing or the run refuses the start.
+// The id is taken by reference, so callers must pass a copy when it lives in s.select.
 bool start_stage(PlayState& s, const std::string& id, Difficulty d) {
     const StageDef& stage = s.db.stages.at(id);
     const StageVariant* variant = stage.variant(d);
@@ -84,9 +66,11 @@ bool start_stage(PlayState& s, const std::string& id, Difficulty d) {
     s.stage.reset();
     s.plan.reset();
     s.post.reset();
-     s.player_tracker.clear();   
+    s.select.reset();
+    s.dialog = Dialog::None;
+    s.player_tracker.clear();
     s.enemy_tracker.clear();
-    s.patterns.clear();      
+    s.patterns.clear();
 
     const WavePool& pool = s.db.wave_pools.at(variant->wave_pool_id);
     s.plan.emplace(build_stage_plan(stage, d, pool, s.db.waves, s.rng));
@@ -99,12 +83,22 @@ bool start_stage(PlayState& s, const std::string& id, Difficulty d) {
     return true;
 }
 
+// Builds the stage select screen from the run's progression. Sets step to StageSelect.
+void open_stage_select(PlayState& s) {
+    s.step = RunStep::StageSelect;
+    s.dialog = Dialog::None;
+    s.select = build_stage_select(s.db, s.run.progression(), SelectMode::Run,
+                                  s.player.get_current_lives(),
+                                  /*hard_locked=*/false,   // continue system not built yet
+                                  s.last_clear);
+}
+
 // Maps the post-stage flow's current step onto the screen step.
 void sync_step(PlayState& s) {
     switch (s.post->current()) {
         case PostStageStep::Results:     s.step = RunStep::Results; break;
         case PostStageStep::Shop:        s.step = RunStep::Shop; break;
-        case PostStageStep::StageSelect: s.step = RunStep::StageSelect; break;
+        case PostStageStep::StageSelect: open_stage_select(s); break;
         case PostStageStep::Ending:      s.step = RunStep::Ending; break;
         case PostStageStep::Done:        s.step = RunStep::Over; break;
     }
@@ -126,6 +120,7 @@ void finish_stage(PlayState& s) {
     }
 
     s.run.on_stage_cleared(stage, s.difficulty);
+    s.last_clear = LastClear{stage.id, s.difficulty};
 
     if (stage.is_final) {
         // one_credit is true until the continue system exists, as agreed.
@@ -151,6 +146,43 @@ void advance_after_wave(PlayState& s) {
     }
 }
 
+// Enter on the cursor frame. A blocked frame does nothing; the status box already shows why.
+void enter_selected_frame(PlayState& s) {
+    const StageFrame& f = s.select->frames[s.select->cursor];
+    if (!f.enterable()) return;
+
+    if (f.status == FrameStatus::Replay) {
+        s.dialog = Dialog::ConfirmReplay;
+        return;
+    }
+
+    // Copy before start_stage, which clears s.select and so owns f.
+    const std::string id = f.stage_id;
+    const Difficulty d = f.difficulty;
+    start_stage(s, id, d);
+}
+
+// Answers the open dialog. No closes it. Yes on a replay starts the stage. Yes on exit returns to the title.
+void answer_dialog(PlayState& s, bool yes) {
+    const Dialog open = s.dialog;
+    s.dialog = Dialog::None;
+    if (!yes) return;
+
+    if (open == Dialog::ConfirmExit) {
+        s.select.reset();
+        s.step = RunStep::Over;   // main returns to the title and discards the run
+        return;
+    }
+
+    if (open == Dialog::ConfirmReplay) {
+        // Copy before start_stage, which clears s.select and so owns f.
+        const StageFrame& f = s.select->frames[s.select->cursor];
+        const std::string id = f.stage_id;
+        const Difficulty d = f.difficulty;
+        start_stage(s, id, d);
+    }
+}
+
 }  // namespace
 
 
@@ -162,18 +194,14 @@ PlayState::PlayState(const ContentDatabase& db_in)
       player(db_in.ships.at("fighter_jet"), db_in.tuning.max_lives, player_tracker),
       run(player, db_in) {
     player.add_weapon(db.ships.at(player.id()).starting_weapon, db);
+    open_stage_select(*this);
 }
 
 void confirm(PlayState& s) {
     switch (s.step) {
-        case RunStep::StageSelect: {
-            std::string id;
-            Difficulty d = Difficulty::Easy;
-            if (choose_next_stage(s, id, d)) {
-                start_stage(s, id, d);
-            }
+        case RunStep::StageSelect:
+            stage_select_input(s, std::nullopt, /*enter=*/true, /*escape=*/false);
             break;
-        }
         case RunStep::Results:
         case RunStep::Shop:
         case RunStep::Ending:
@@ -184,6 +212,23 @@ void confirm(PlayState& s) {
         case RunStep::Over:
             break;
     }
+}
+
+void stage_select_input(PlayState& s, std::optional<CursorMove> move, bool enter, bool escape) {
+    if (s.step != RunStep::StageSelect || !s.select) return;
+
+    if (s.dialog != Dialog::None) {
+        if (enter) answer_dialog(s, true);
+        else if (escape) answer_dialog(s, false);
+        return;
+    }
+
+    if (escape) {
+        s.dialog = Dialog::ConfirmExit;
+        return;
+    }
+    if (move) move_cursor(*s.select, *move);
+    if (enter) enter_selected_frame(s);
 }
 
 void update_stage(PlayState& s, const PlayerInput& input, double dt) {

@@ -1,8 +1,7 @@
-#include "stage_select.h"
+#pragma once
 
-// Reads the profile. A missing file means a new profile, which is empty.
-// A file that exists but can't be read throws DataError.
-ProfileProgress load_profile(const std::string& path);
+#include <string>
 
-// Writes the profile atomically: to a temporary file, then renamed into place.
-void save_profile(const ProfileProgress& progress, const std::string& path);
+// Writes text to path atomically: to path + ".tmp", then renamed over path.
+// Throws DataError if the write or the rename fails. On failure the file at path is left unchanged.
+void write_text_atomic(const std::string& path, const std::string& text);

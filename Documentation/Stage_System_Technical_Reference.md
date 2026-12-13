@@ -16,21 +16,28 @@ Coordinates and sizes are in logic units. The playfield and shop screen are 384 
 | Wave selection and ordering | Done (`content/wave_pool.cpp`) |
 | Stage plan | Done (`run/stage_plan.cpp`) |
 | Stage runner | Done (`run/stage_runner.cpp`) |
-| Stage progression (unlocks, clears, replay cost) | Done (`run/progression.h/.cpp`). Tests not written |
+| Stage progression (unlocks, clears, replay cost) | Done (`run/progression.h/.cpp`). Includes `stage_status`. Tests not written |
 | Run integration (`begin_stage`, `on_stage_cleared`) | Done (`run/run.h/.cpp`) |
 | Game loop for a stage (start, per-frame update, clear, post-stage) | Done (`gameplay/play_state.h/.cpp`, `main.cpp`). Placeholder screens |
-| Stage select screen | Done as a function (`run/stage_select.cpp`). Still uses `ProfileProgress`; not yet switched to `Progression`. Game loop picks stages automatically for now |
+| Stage select logic | Done (`run/stage_select.h/.cpp`). Uses `Progression`. No raylib. Not yet called by the game loop |
+| Continue lock in stage select | Logic done. `hard_locked` is always false until continues exist |
+| Stage select drawing | Not written (`render/stage_select_render`). Needs `render/layout.h` and the palette |
+| Stage select input | Not wired. `move_cursor` is not called by the game loop |
+| Stage image field (`image` in `StageDef`) | Done. Optional key, loaded in `parse_stage`. Empty when absent. Not drawn yet (stage select renders the blank slot) |
+| Practice entry from the title screen | Not built. Planned as a separate title button (to-be-added list) |
 | Post-stage flow | Done (`run/post_stage.cpp`) |
 | Stage endings rule | Done (`content/stage_def.cpp`). `one_credit` is passed as `true` until continues exist |
 | Shop offers and purchase logic | Done (`content/upgrades.cpp`, `run/shop.cpp`) |
 | Run inventory from purchases | Done (`run/run.cpp`, `Player::add_upgrade`) |
 | Shop screen (drawing and input) | Placeholder. Enter leaves; nothing can be bought |
-| Stage select screen (drawing and input) | Placeholder. Enter starts the next stage automatically |
 | Results and ending screens | Placeholder text only |
 | Progression save and resume | Not written |
 | Progression tests | Not written |
+| Stage select tests | Not written |
 | Lives reaching zero ending the run | Not built. Player keeps playing at 0 lives |
-| Profile save and load | Designed, not written (`run/save.cpp`) |
+| Profile save and load | Removed. `load_profile` and `save_profile` are deleted, since nothing is saved from the profile yet |
+| Atomic text writer (`write_text_atomic`) | Done (`run/save.h/.cpp`). Checks the stream and removes the temp file on failure. Shared by future suspend and high score saves |
+| Suspend and resume, high scores | Not written. Out of scope for now |
 | Currency | Not built. `Run::currency()` returns 0 |
 | Continue system | Not built |
 | Bosses (`BossFight`) | Not built. The game loop counts the boss as defeated when the waves run out |
@@ -48,14 +55,14 @@ ContentDatabase  ── stages (map), wave_pools (map), waves (map), upgrades (m
         │
         ├─► PlayState (gameplay/play_state.h)          one per run
         │       ├─► Run (run/run.h)
-        │       │       ├─► Progression                unlocks, clears, replay cost
+        │       │       ├─► Progression                unlocks, clears, replay cost, stage status
         │       │       └─► Player::add_upgrade        from purchases
         │       ├─► build_stage_plan(...)              once per stage visit
         │       │       └─► StageRunner                waves, boss, cutscene ids
         │       │               └─► WaveRunner         one wave at a time
         │       ├─► PostStageFlow                      results → shop → stage select (or ending)
         │       └─► select_ending(...)                 final stage ending
-        └─► build_stage_select(...)                    stage select screen (not yet using Progression)
+        └─► build_stage_select(...)                    stage select logic (uses Progression; not yet called by the game loop)
 ```
 
 ## 3. Loading
@@ -98,6 +105,7 @@ struct StageDef {
     std::string id;
     std::string name;
     std::string background;
+    std::string image;         // optional stage picture; empty when absent
     bool is_start;
     bool is_final;
     std::string next_stage;    // id unlocked when this stage is cleared; empty on the final stage
@@ -142,6 +150,8 @@ The wave's own `difficulty` field (1 to 5) controls ordering. A wave with diffic
 `Progression` decides which stages a run can reach and what the run has cleared. It does not hold stage content. It is owned by `Run`.
 
 ```cpp
+enum class StageStatus { Locked, NotEnoughLives, Replay, Selectable };
+
 class Progression {
 public:
     explicit Progression(const ContentDatabase& db);   // unlocks the start stage
@@ -152,7 +162,11 @@ public:
     bool is_unlocked(const std::string& stage_id) const;
     bool is_replay(const std::string& stage_id) const;     // cleared earlier in this run
 
-    // False if the stage is locked, or if it is a replay and fewer than 2 lives remain.
+    // Locked: not unlocked. NotEnoughLives: a replay with fewer than 2 lives.
+    // Replay: cleared, with enough lives. Selectable: unlocked and not cleared.
+    StageStatus stage_status(const std::string& stage_id, int lives) const;
+
+    // True for Selectable and Replay.
     bool can_start(const std::string& stage_id, int lives) const;
 
     // Records the clear, unlocks next_stage, and stores the difficulty played.
@@ -171,6 +185,7 @@ Rules:
 - A replay is blocked when it would leave no lives. The check is `lives >= 2`.
 - `last_cleared_difficulty()` is the difficulty of the most recent clear, replays included. It is empty before the first clear.
 - A replay does not unlock anything new. It can change `last_cleared_difficulty()`.
+- `stage_status` covers progression only. The continue lock belongs to the run and is applied by stage select (section 4.6).
 
 `Progression` does not touch lives. `Run` takes the life.
 
@@ -191,7 +206,7 @@ const Progression& Run::progression() const;
 - `on_stage_cleared` is the single clear hookup. Both a boss at 0 HP and a boss timeout must call it, once per visit.
 - `take_hit()` is used for the replay cost. If it later causes invulnerability or hit effects, add `Player::spend_life()` and use it here.
 
-The run's `bought` set and `rebuild_inventory()` are unchanged (section 8).
+The run's `bought` set and `rebuild_inventory()` are unchanged (section 7).
 
 ### 4.3 Stage plan (`run/stage_plan.h`)
 
@@ -276,56 +291,103 @@ Behavior to rely on:
 
 Wave clearing comes from `WaveRunner` (`gameplay/wave_runner.h`). `cleared()` is true when every spawn has been made and no enemies remain. `finished()` is true at the timeout or when cleared.
 
-### 4.6 Stage select (`run/stage_select.h`)
+### 4.6 Stage select (`run/stage_select.h`, `run/stage_select.cpp`)
 
-This is the older selection function. It still uses `ProfileProgress` and `entered_stages`. It is to be switched to `Progression::unlocked()` and `Progression::cleared()` in Run mode. Until then the game loop does not call it.
+This is the stage select logic. It holds no drawing and no raylib. `play_state` owns its state and calls it (section 4.7). Only Run mode is wired. Practice is not built.
 
 ```cpp
-enum class SelectMode { Practice, Run };
+enum class SelectMode { Run, Practice };
+enum class FrameStatus { Selectable, Replay, NotEnoughLives, Locked, Practice };
+enum class CursorMove { Left, Right, Up, Down };
 
-struct ProfileProgress {
-    std::set<std::string> entered_stages;
-};
-
-struct StageEntry {
+// The clear that just happened. Its frame is where the line on screen starts.
+struct LastClear {
     std::string stage_id;
-    Difficulty difficulty;
-    bool selectable;
-    std::string reason;   // empty when selectable
+    Difficulty played;
 };
 
-std::vector<StageEntry> build_stage_select(const std::vector<StageDef>& stages,
-                                           SelectMode mode,
-                                           const ProfileProgress& progress,
-                                           bool run_hard_locked);
+struct StageFrame {
+    std::string stage_id;
+    Difficulty difficulty;      // the variant this frame stands for
+    FrameStatus status;
+    std::string reason;         // shown in the status box when blocked; empty otherwise
+    std::size_t column;         // 0 is the start stage
+    bool is_start;
+    bool is_final;
 
-void record_entered(ProfileProgress& progress, const std::string& stage_id);
+    bool is_large() const;      // start and final stages
+    bool enterable() const;     // Selectable, Replay, or Practice
+};
+
+struct StageSelectState {
+    std::vector<StageFrame> frames;      // column by column; within a column, hard above easy
+    std::size_t column_count = 0;
+    std::size_t cursor = 0;              // index into frames
+    std::optional<LastClear> last_clear;
+    std::optional<std::size_t> from;     // frame of last_clear; empty when nothing is cleared
+};
+
+StageSelectState build_stage_select(const ContentDatabase& db,
+                                    const Progression& progression,
+                                    SelectMode mode,
+                                    int lives,
+                                    bool hard_locked,
+                                    const std::optional<LastClear>& last_clear);
+
+void move_cursor(StageSelectState& s, CursorMove d);
+std::optional<Difficulty> line_difficulty(const StageSelectState& s);
+std::string status_text(const StageSelectState& s);
 ```
 
-Build the stage list from the database when the screen opens:
+Building the state:
 
 ```cpp
-std::vector<StageDef> list;
-list.reserve(db.stages.size());
-for (const auto& [id, stage] : db.stages) list.push_back(stage);
-auto entries = build_stage_select(list, mode, progress, run.hard_locked());
+std::optional<LastClear> last_clear;               // nullopt before the first clear
+if (cleared) last_clear = LastClear{stage_id, played};
+
+StageSelectState state = build_stage_select(db, run.progression(),
+                                            SelectMode::Run, lives,
+                                            run.hard_locked(), last_clear);
 ```
 
-Rules as written today:
+Pass `nullopt` for `last_clear` in Practice mode, and before any clear.
 
-- **Practice:** every variant is selectable, with no reason. The hard lock and reach rules are ignored.
-- **Run:** a stage is reachable if it is the start stage or its id is in `entered_stages`. Unreachable entries have the reason "Not reached yet". A hard variant with `run_hard_locked` true has the reason "Continue used this run". Reach takes priority over the lock.
-- Entries follow the order of the vector passed in, then the variant order.
-- `record_entered` must only be called in a real run. The function does not check the mode.
+**Frames.**
 
-Planned changes, not yet made:
+- The chain is walked from the start stage by `next_stage`, so the order is the chain, not the id order.
+- The start stage and the final stage each have one large frame, using their only variant.
+- Every other stage has two frames, hard above easy.
+- The `frames` vector is ordered column by column.
+- A broken chain (missing `next_stage`, a loop, or a stage with no variant) throws `std::logic_error`.
 
-- Run mode uses `run.progression().unlocked()` instead of `entered_stages`.
-- Run mode marks stages in `run.progression().cleared()` as replays.
-- Stages that `can_start` rejects for lack of lives get the reason "Not enough lives".
-- `ProfileProgress` and `record_entered` are removed.
+**Status (Run mode).** Applied in this order, and the first match wins:
 
-The hard lock value comes from the run. The continue system is not built yet, so it is always false.
+| Check | Status | Reason |
+|---|---|---|
+| Stage is not unlocked | `Locked` | "Not reached yet" |
+| Variant has `requires_no_continue` and `hard_locked` is true | `Locked` | "Continue used this run" |
+| Replay with fewer than 2 lives | `NotEnoughLives` | "Not enough lives" |
+| Cleared stage with enough lives | `Replay` | none |
+| Otherwise | `Selectable` | none |
+
+**Status (Practice mode).** Every frame is `Practice`. No checks apply, including the continue lock.
+
+**Cursor.**
+
+- On build, the cursor goes to the first frame whose status is `Selectable` or `Practice`. If there is none, it goes to frame 0.
+- `move_cursor` with `Left` or `Right` moves to the neighbouring column. It keeps the current difficulty row when that frame exists, and otherwise takes the first frame in the column. It does nothing at the ends of the chain.
+- `move_cursor` with `Up` or `Down` switches between hard and easy in the same column. Large frames ignore it.
+- Locked frames can be reached by the cursor. The caller checks `enterable()` before starting a stage.
+
+**Line.**
+
+- The line runs from `from` (the cleared frame) to the cursor frame. Only one line is drawn.
+- `line_difficulty` gives its colour. The cursor frame's difficulty decides the colour (red for hard, blue for easy). On the final stage, the colour is the difficulty played before it, which is `last_clear->played`.
+- `line_difficulty` returns nothing when there is no `from`. The caller draws no line.
+
+**Status box.** `status_text` returns the cursor frame's reason when it is blocked, and "Stage unlocked" otherwise. The box always shows the reason for the frame under the cursor.
+
+**Enter.** The caller checks `enterable()`. A replay shows a warning that it costs one life, and starts only after confirmation. Escape in Run mode asks for confirmation before returning to the title. Practice asks the same.
 
 ### 4.7 Game loop (`gameplay/play_state.h`, `gameplay/play_state.cpp`)
 
@@ -350,6 +412,14 @@ struct PlayState {
     std::optional<StagePlan> plan;
     std::optional<StageRunner> stage;
     std::optional<PostStageFlow> post;
+
+    // Stage select. Engaged while step == StageSelect.
+    std::optional<StageSelectState> select;
+    Dialog dialog = Dialog::None;            // None, ConfirmReplay, or ConfirmExit
+
+    // The stage just cleared. The stage select line starts here.
+    std::optional<LastClear> last_clear;
+
     std::optional<Ending> ending;
 };
 
@@ -392,18 +462,27 @@ Member order matters. The constructor initializes `db`, `player_tracker`, `enemy
 
 The ending uses the difficulty read in step 1, because the clear in step 2 overwrites it.
 
+`finish_stage` sets `last_clear` after step 2, so the stage select line starts at the stage just cleared.
+
 **Screen steps:**
 
 | Step | Drawn by | Enter does |
 |---|---|---|
-| `StageSelect` | Placeholder | Starts the stage chosen by `choose_next_stage` |
+| `StageSelect` | `draw_stage_select` (`render/stage_select_render`). Not yet called from `main` | Handled by `stage_select_input` (arrows, Enter, Escape). Do not also call `confirm` |
 | `Stage` | Playfield, HUD, ship, bullets, enemies | Nothing. Input is read every frame |
 | `Results` | Placeholder | `post->advance()` |
 | `Shop` | Placeholder | `post->advance()`. Nothing can be bought |
 | `Ending` | Placeholder with the ending name | `post->advance()` |
 | `Over` | Nothing | Main returns to the title screen |
 
-`choose_next_stage` is a placeholder. It picks the first stage that `can_start` accepts, preferring one not yet cleared. It uses the Easy variant when one exists, otherwise the first variant. It is replaced by the real stage select screen.
+`choose_next_stage` has been removed. Stage select works like this:
+
+- The constructor calls `open_stage_select`, so a new run starts on stage select.
+- `finish_stage` sets `last_clear`. When the post-stage flow reaches `StageSelect`, `sync_step` calls `open_stage_select` again, so the screen rebuilds with the new line.
+- `stage_select_input(s, move, enter, escape)` runs once per frame on the StageSelect step. Arrow keys and WASD move the cursor. Enter on an enterable frame starts it. Enter on a Replay frame opens `ConfirmReplay`. Escape opens `ConfirmExit`.
+- While a dialog is open, Enter means yes and Escape means no, and moves are ignored. `ConfirmExit` with yes sets the step to `Over`, which returns to the title.
+- A blocked frame does nothing when entered. The status box shows its reason.
+- `start_stage` clears `select` and `dialog`. `enter_selected_frame` and `answer_dialog` copy the frame's id and difficulty before calling it.
 
 ### 4.8 Main loop (`main.cpp`)
 
@@ -412,6 +491,7 @@ The ending uses the difficulty read in step 1, because the clear in step 2 overw
 - On the title screen, Enter or clicking the button calls `play.emplace(db)` and switches to `Run`.
 - On `Run`, the step decides the action: `Stage` reads the keyboard and calls `update_stage`. `Over` destroys the run and returns to the title. Any other step calls `confirm` on Enter.
 - Drawing follows the same switch. `Stage` draws the playfield. Enemies are drawn only while a wave is running. The other steps draw placeholder text.
+- A Practice button on the title screen is planned (section 10). It is not built.
 
 ## 5. Shop (`content/upgrades.h`, `run/shop.h`)
 
@@ -497,7 +577,9 @@ Bought ids are stored in a `std::set`, so `rebuild_inventory` adds weapons in id
 
 The game loop calls both when a stage starts, so a new stage does not inherit the last stage's bullets.
 
-## 9. Random numbers (`util/rng.h`)
+## 9. Random numbers and save helpers
+
+### 9.1 Random numbers (`util/rng.h`)
 
 ```cpp
 Rng rng(seed);              // repeatable
@@ -508,15 +590,32 @@ double r = rng.uniform_real(lo, hi);   // lo included, hi excluded
 
 Pass one `Rng` through the stage. Do not use `std::rand`. `PlayState` owns the run's `Rng`.
 
+### 9.2 Save helpers (`run/save.h`, `run/save.cpp`)
+
+```cpp
+void write_text_atomic(const std::string& path, const std::string& text);
+```
+
+- Writes to `path + ".tmp"`, then renames it over `path`.
+- Throws `DataError` if the temp file cannot be opened, if the write fails on close, or if the rename fails. On failure the file at `path` is unchanged, and the temp file is removed.
+
+No profile data is saved yet. `load_profile` and `save_profile` were removed along with `ProfileProgress`. Suspend and high scores, when they are built, will use this helper.
+
 ## 10. Known risks, gaps, and deviations
 
+- **Stage select is not called from `main.cpp`.** `play_state` owns its state and input handling. `main.cpp` must call `read_cursor_move()` and `stage_select_input` each frame on the StageSelect step, and `draw_stage_select` when drawing that step.
+- **Stage select has no drawing.** The layout, lines, status box, and confirmation dialogs are not written. Drawing needs `render/layout.h` and the palette.
+- **Stage select has no tests.**
+- **Stage select dialogs are not drawn.** The replay warning and the exit confirmation have no renderer yet. `main.cpp` must draw them from `PlayState::dialog`.
+- **Removed profile API.** `ProfileProgress`, `record_entered`, `load_profile`, and `save_profile` are gone. Any caller in `main.cpp` or `play_state.cpp` will fail to build until it is updated. Those files are not yet reviewed against the change.
+- **Practice entry is not built.** Practice is planned as a separate title button, and it is on the to-be-added list.
+- **Continue lock is always off.** `hard_locked` comes from the run, which is always false until continues exist.
 - **Timed-out waves do not return cutscenes.** The design says they should. `StageRunner::tick` must return cutscene ids for timed-out waves too. Change pending.
 - **Endings ignore continues.** `one_credit` is always `true`, so a hard-sourced run with continues gets the secret ending. The design requires a 1CC. Change pending when continues exist.
 - **Lives at zero do not end the run.** The player keeps playing at 0 lives. The game loop needs a run-over check.
 - **Replay cost uses `take_hit()`.** If `take_hit` gains side effects, add `Player::spend_life()`.
 - **Progression is not saved.** `unlocked`, `cleared`, and `last_cleared` are lost on suspend and resume. Save and resume code is not written.
-- **Progression has no tests.** Planned checks: the start stage is unlocked at construction; clearing unlocks `next_stage`; clearing the final stage unlocks nothing; a replay at one life is blocked and at two is allowed; a replay unlocks nothing new; clearing an unlocked-only-later stage throws; `last_cleared_difficulty` follows the latest clear.
-- **Stage select still uses `ProfileProgress`.** The game loop picks stages itself. The real selection screen must switch to `Progression`.
+- **Progression has no tests.** Planned checks: the start stage is unlocked at construction; clearing unlocks `next_stage`; clearing the final stage unlocks nothing; a replay at one life is blocked and at two is allowed; a replay unlocks nothing new; clearing an unlocked-only-later stage throws; `last_clear_difficulty` follows the latest clear; `stage_status` returns each of its four values in the right case.
 - **Boss is a placeholder.** The game loop counts the boss as defeated when the waves run out. The clear rule (0 HP or timeout) is not yet tied to a boss fight.
 - **Shop cannot buy.** The shop step only advances.
 - **Results and ending screens are text placeholders.**
@@ -525,7 +624,15 @@ Pass one `Rng` through the stage. Do not use `std::rand`. `PlayState` owns the r
 - **Bosses and cutscenes are not validated.** `boss` and `cutscene` ids in stage data are stored without checks, because those maps do not exist yet. A typo passes load and fails when the boss or cutscene is used.
 - **Background paths are not checked.**
 - **`Run::buy` gives items without charging.** Until currency exists, any item priced above 0 is unaffordable, and the placeholder upgrade (price 0, no effects) can be bought with no visible result.
-- **Stage ids and ordering.** Stage select uses the order of the vector it is given. The caller builds that vector from a map, so the order is alphabetical by id. Use zero-padded ids such as `stage_01`.
+- **Stage ordering.** Stage select follows the `next_stage` chain, so id order does not matter for it. `choose_next_stage` still uses the order of the map, which is alphabetical by id. Zero-padded ids such as `stage_01` keep that order predictable until it is replaced.
 - **`WaveRunner::cleared()`.** Must exist in `wave_runner.h` and `wave_runner.cpp` for `StageRunner` to compile.
 - **Lifetimes.** `Run` refers to `Player`. `PlayState` holds both, so the caller keeps only the `PlayState` alive. `StageRunner` refers to its `StagePlan`, which is held in `PlayState::plan`.
 - **Ship is hardcoded.** `PlayState` always uses `"fighter_jet"` until ship selection exists.
+
+## 11. Change log
+
+- Progression: added `StageStatus` and `stage_status`. `can_start` now uses it. Added `#pragma once`.
+- Stage select: replaced the `ProfileProgress` version with the chain-based logic in section 4.6. Removed `ProfileProgress` and `record_entered`.
+- Save: removed `load_profile` and `save_profile`. Added `write_text_atomic`, which checks the stream and removes the temp file on failure.
+- Practice entry and the stage image field are recorded as pending.
+- Play state: stage select is wired in. `stage_select_input` handles arrows, Enter, Escape, and the replay and exit dialogs. `finish_stage` sets `last_clear`. `choose_next_stage` is removed.

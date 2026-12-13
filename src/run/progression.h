@@ -1,9 +1,15 @@
+#pragma once
+
 #include <optional>
 #include <set>
 #include <string>
 
 #include "content/stage_def.h"
 #include "data/content_database.h"
+
+// What the run's progression allows for a stage. Continue locks are not here;
+// they belong to the run and are applied by the stage select screen.
+enum class StageStatus { Locked, NotEnoughLives, Replay, Selectable };
 
 class Progression {
 public:
@@ -15,8 +21,11 @@ public:
     bool is_unlocked(const std::string& stage_id) const;
     bool is_replay(const std::string& stage_id) const;   // cleared earlier in this run
 
-    // False if the stage is locked, or if it is a replay and the replay
-    // would leave no lives. Blocked at one life, as agreed.
+    // Locked: not unlocked. NotEnoughLives: a replay that would leave no lives.
+    // Replay: a cleared stage with enough lives. Selectable: unlocked and not cleared.
+    StageStatus stage_status(const std::string& stage_id, int lives) const;
+
+    // True for Selectable and Replay.
     bool can_start(const std::string& stage_id, int lives) const;
 
     void on_stage_cleared(const StageDef& stage, Difficulty played);

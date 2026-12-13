@@ -14,7 +14,7 @@ A stage is built from four kinds of file:
 |---|---|
 | `waves/*.json` | One wave: its enemies, when they appear, and how long the wave lasts |
 | `wave_pools/*.json` | The waves a stage can draw from, with a weight for each difficulty |
-| `stages/*.json` | The stage: its variants, its cutscene points, and whether it is the start or final stage |
+| `stages/*.json` | The stage: its variants, its cutscene points, its place in the chain, and whether it is the start or final stage |
 | `cutscenes/*.json` | Text scenes played at set points. Not built yet |
 
 ## 2. Stages
@@ -59,7 +59,7 @@ Each variant is one way to play the stage. It names:
 - **Wave pool:** the pool to draw waves from.
 - **Boss:** the boss fought at the end. Bosses are not built yet, so this name is stored but not checked.
 - **Wave count range:** `min_waves` to `max_waves`. Each visit draws a number in this range. `min_waves` must be at least 2.
-- **Requires no continue:** must be `yes` for hard and `no` for easy. Hard variants can only be played in a run that has used no continues.
+- **Requires no continue:** must be `true` for hard and `false` for easy. Hard variants can only be played in a run that has used no continues.
 
 ### 2.2 Progression
 
@@ -82,6 +82,30 @@ Both count as a clear. A clear unlocks the next stage and leads on to the post-s
 
 - A run that ends without a clear unlocks nothing.
 - A clear in practice mode unlocks nothing.
+
+### 2.4 Replays
+
+A cleared stage can be played again in the same run.
+
+- A replay costs one life, and the game asks for confirmation first.
+- A replay needs at least two lives. It is blocked when it would leave no lives, and the stage shows "Not enough lives".
+- A replay unlocks nothing new.
+- A replay counts as the most recent clear. This matters for endings (section 8) and for the line on the stage select screen.
+
+This stops players from farming easy stages for currency.
+
+### 2.5 Stage picture (optional)
+
+A stage can have a picture, shown in its frame on the stage select screen.
+
+```json
+"image": "stage_01.png"
+```
+
+- The field is optional. If it is left out, the frame stays blank.
+- Pictures are stored in `Data/textures/`. The name in the stage file is relative to that folder, so `"stage_01.png"` means `Data/textures/stage_01.png`.
+- The picture is scaled to fit the slot, keeping its proportions.
+- A missing or unreadable picture is not an error. The slot stays blank and the game logs a warning once.
 
 ## 3. Waves
 
@@ -128,23 +152,47 @@ A stage can list cutscene points, each tied to a wave number:
 ```
 
 - The cutscene plays at the **end of wave 3**, counted in this visit's sequence.
-- It plays whether wave 3 was cleared or ran out of time.
+- It plays whether wave 3 was cleared or ran out of time. Timed-out waves do not play their cutscene yet (section 12).
 - The point must be between 1 and the shortest `min_waves` of the stage's variants. This guarantees the point is reached on every visit.
 - Gameplay pauses while the cutscene plays. The next wave starts after it ends.
 - Cutscene ids are not checked yet, because cutscenes are not built.
 
 ## 6. Stage select
 
-When the player picks a stage, the choices depend on the mode.
+After the shop, or at the start of a run, the player picks the next stage on the stage select screen.
 
-**Practice** (from the title screen): every stage and both difficulties are open. Practice never unlocks anything, and it never changes the run's progress.
+**The layout.** The stages appear left to right in the order of their `next_stage` chain, starting from the start stage.
 
-**Real run:**
+- The start stage and the final stage each have one large frame.
+- Every other stage has two frames, one hard above one easy.
+- The row scrolls sideways to keep the selected frame in view.
+- Each frame shows the stage name. The picture goes in the top of the frame if the stage has one.
 
-- The start stage is always open.
-- Any other stage opens once the stage before it has been cleared in this run.
-- Entering a stage does not open the next one. The stage must be cleared (section 2.3).
-- Hard variants are greyed out with the reason "Continue used this run" once a continue has been used in this run.
+**The line.** One line joins the stage just cleared to the frame under the cursor.
+
+- A red line goes to a hard frame. A blue line goes to an easy frame.
+- On the final stage, the line takes its colour from the difficulty played on the stage before it.
+- Nothing is cleared yet at the start of a run, so there is no line.
+
+**Frame states.** A frame is either open or greyed out.
+
+| Shown as | Reason | Shown in the status box |
+|---|---|---|
+| Open | The stage can be started | "Stage unlocked" |
+| Open, marked as a replay | Cleared earlier in this run. Costs one life | "Stage unlocked" |
+| Greyed out | The stage has not been reached yet | "Not reached yet" |
+| Greyed out | A continue was used in this run, and this is a hard frame | "Continue used this run" |
+| Greyed out | A replay would leave no lives | "Not enough lives" |
+
+The status box at the bottom of the screen always shows the reason for the frame under the cursor. Greyed-out frames can be selected, so the player can see the reason. They do not start.
+
+**Controls.**
+
+- Arrow keys or WASD move the cursor. Left and right follow the chain. Up and down switch between hard and easy.
+- Enter starts the stage under the cursor, or asks for confirmation first if it is a replay.
+- Escape asks whether to leave the run and return to the title. Enter confirms, and Escape cancels.
+
+**Practice (planned, not built).** Practice will be reached from its own button on the title screen. It will open every stage and both difficulties, and it will skip the checks above. It never unlocks anything and never changes the run's progress.
 
 ## 7. After a stage
 
@@ -153,7 +201,7 @@ What the player sees after the boss depends on the stage and the mode.
 | | Non-final stage | Final stage |
 |---|---|---|
 | **Real run** | Results, then shop, then stage select | Results, then the ending |
-| **Practice** | Results, then stage select. No shop | Results, then the ending, then stage select |
+| **Practice** (planned) | Results, then stage select. No shop | Results, then the ending, then stage select |
 
 ## 8. Endings
 
@@ -162,7 +210,11 @@ There are two endings.
 - **Secret ending:** the stage before the final stage was played on hard, **and** the whole run used no continues. This is called a 1CC (one credit clear).
 - **Bad ending:** every other case.
 
+The stage before the final stage is the most recent clear, so a replay counts (section 2.4). If the player replays an easy stage just before the final stage, the bad ending is shown.
+
 Practice always shows the bad ending, because practice is not a run and cannot be a 1CC.
+
+Until continues are built, every run counts as having used no continues. A hard run that used continues will still show the secret ending. This is a known gap, not the intended rule.
 
 ## 9. The shop
 
@@ -173,6 +225,8 @@ The shop opens after each non-final stage in a real run.
 - Items the player cannot afford are greyed out. Currency is not built yet, so for now only free items can be bought.
 - Upgrades that were offered but not bought can appear again on a later visit.
 - The shop has a **Leave** button. It also has a **Buy** button, which asks for confirmation before the purchase.
+
+The shop screen is a placeholder for now. Enter leaves the shop, and nothing can be bought.
 
 ## 10. Checklist before testing a stage
 
@@ -201,6 +255,8 @@ The shop opens after each non-final stage in a real run.
 - [ ] Following `next_stage` from the start stage reaches the final stage with no loops.
 - [ ] No stage is left unreachable from the start stage. The game warns if one is.
 - [ ] Every boss id and cutscene id is spelled correctly. These are not checked yet.
+- [ ] If the stage has a picture, the `image` path is spelled correctly. It is not checked on load.
+- [ ] No stage uses a key the loader doesn't know. The loader rejects unknown keys.
 
 ## 11. Common errors
 
@@ -212,11 +268,12 @@ The game reports the file and the key that caused each error. These are the ones
 | "listed twice" | A wave appears twice in one pool | Remove the duplicate |
 | "fewer waves with weight > 0 than max_waves" | `max_waves` is larger than the eligible waves | Lower `max_waves` or add waves |
 | "must be at least 2" | `min_waves` is 1 or less | Set `min_waves` to 2 or more |
-| "hard variants must require no continue" | A hard variant has `requires_no_continue` set to no | Set it to yes |
+| "hard variants must require no continue" | A hard variant has `requires_no_continue` set to false | Set it to true |
 | "exactly one start stage" / "exactly one final stage" | The count of start or final stages is wrong | Mark exactly one of each |
 | "start and final stages need exactly 1 variant" | A start or final stage has two variants | Keep one |
 | "this stage needs exactly 2 variants" | A normal stage has one variant | Add the missing difficulty |
 | "unknown wave" / "unknown wave pool" | An id is misspelled or the file is missing | Check the name and the file |
+| "unknown key" | A stage file has a key the loader doesn't know | Check the spelling against section 2 and the reference |
 | "does not name a stage" | `next_stage` names a stage id that doesn't exist | Check the spelling, or create the stage |
 | "only the final stage may have next_stage null" | A normal stage has `null` | Name the next stage |
 | "the final stage must have next_stage null" | The final stage names another stage | Set it to bare `null` |
@@ -228,11 +285,12 @@ The game reports the file and the key that caused each error. These are the ones
 
 These affect what designers can test:
 
-- **Bosses.** The boss id is stored, but no boss plays.
-- **Cutscenes.** Cutscene points are stored, but nothing plays them.
-- **Endings file.** The ending text is not loaded. The choice between secret and bad is made in code.
-- **Continues.** No run can use one, so the hard lock never turns on.
+- **Bosses.** The boss id is stored, but no boss plays. The game counts the boss as beaten when the waves run out.
+- **Cutscenes.** Cutscene points are stored, but nothing plays them. Timed-out waves do not trigger their points.
+- **Endings text.** `endings.json` loads, but the ending screen still shows fixed headings: "SECRET ENDING" or "BAD ENDING".
+- **Continues and run over.** No run can use a continue, so the hard lock never turns on. Lives at zero do not end the run yet. The player keeps playing.
 - **Currency.** The shop cannot charge for items.
-- **Shop screen.** Its layout is designed, but not drawn.
-- **Saving progress.** Unlocks are part of the run's saved state. Run saving is designed but not written.
-- **Map.** There is no route map screen. Stages are played in the order their `next_stage` links set.
+- **Shop screen.** It is a placeholder. Nothing can be bought.
+- **Practice.** It is planned, with its own title button, and is not reachable yet.
+- **Saving progress.** Unlocks are part of the run's saved state. Saving and suspend are not written.
+- **Results screen.** It is a placeholder.

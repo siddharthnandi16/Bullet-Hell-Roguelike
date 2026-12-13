@@ -635,11 +635,12 @@ StageVariant parse_variant(const JsonNode& n, const ContentDatabase& db) {
 
 StageDef parse_stage(const JsonNode& n, const ContentDatabase& db) {
     n.require_only({"id", "name", "background", "is_start", "is_final",
-                    "variants", "cutscene_triggers", "next_stage"});
+                    "variants", "cutscene_triggers", "next_stage", "image"});
     StageDef s;
     s.id = n.get_string("id");
     s.name = n.get_string("name");
     s.background = n.get_string("background");
+    s.image = n.has("image") ? n.get_string("image") : std::string();
     s.is_start = n.get_bool("is_start");
     s.is_final = n.get_bool("is_final");
     ensure(!(s.is_start && s.is_final), n, "a stage cannot be both start and final");
