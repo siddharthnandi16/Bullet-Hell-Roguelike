@@ -1,10 +1,10 @@
 {
   "id": "stage_02",
-  "name": "Placeholder Final",
+  "name": "Placeholder",
   "background": "backgrounds/placeholder.png",
   "is_start": false,
-  "is_final": true,
-  "next_stage": null,
+  "is_final": false,
+  "next_stage": "stage_03",
   "variants": [
     {
       "difficulty": "easy",
@@ -13,6 +13,14 @@
       "min_waves": 2,
       "max_waves": 2,
       "requires_no_continue": false
+    },
+    {
+      "difficulty": "hard",
+      "wave_pool": "placeholder_pool",
+      "boss": "placeholder_boss",
+      "min_waves": 2,
+      "max_waves": 2,
+      "requires_no_continue": true
     }
   ],
   "cutscene_triggers": []

@@ -8,6 +8,7 @@
 #include "run/run.h"
 #include "run/stage_plan.h"
 #include "run/stage_runner.h"
+#include "run/stage_select.h"
 #include "util/rng.h"
 
 #include <optional>
@@ -24,6 +25,9 @@ struct PlayerInput {
 
 // Where the run is. Only Stage runs gameplay. The others are placeholder screens.
 enum class RunStep { StageSelect, Stage, Results, Shop, Ending, Over };
+
+// The confirmation open on the stage select screen. None means the grid takes input.
+enum class Dialog { None, ConfirmReplay, ConfirmExit };
 
 // One playthrough, from the first stage to the ending. Created when a run starts.
 // Member order matters: the constructor initializes db, player_tracker, enemy_tracker,
@@ -48,13 +52,28 @@ struct PlayState {
     std::optional<StageRunner> stage;
     std::optional<PostStageFlow> post;   // engaged between a stage's end and the next start
 
+    // Stage select. Engaged while step == StageSelect.
+    std::optional<StageSelectState> select;
+    Dialog dialog = Dialog::None;
+
+    // The stage just cleared. Set in finish_stage. The stage select line starts here.
+    std::optional<LastClear> last_clear;
+
     // Set when the final stage is cleared. Used by the ending screen.
     std::optional<Ending> ending;
 };
 
 // Advances the screen the player is on. Enter does this on the placeholder screens.
-// On the stage select screen it starts the next stage. On the others it moves on.
+// On the stage select screen it is the same as stage_select_input with enter pressed.
 void confirm(PlayState& s);
 
 // Runs one frame of gameplay. Called from main only while step == Stage.
 void update_stage(PlayState& s, const PlayerInput& input, double dt);
+
+// Handles the stage select screen for one frame. Called from main only while
+// step == StageSelect. Do not also call confirm() on that step.
+//   move:   one move from read_cursor_move(), or nothing
+//   enter:  Enter was pressed this frame
+//   escape: Escape was pressed this frame
+// While a dialog is open, Enter means yes and Escape means no, and the grid ignores moves.
+void stage_select_input(PlayState& s, std::optional<CursorMove> move, bool enter, bool escape);

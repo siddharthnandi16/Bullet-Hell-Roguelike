@@ -2,10 +2,12 @@
 #include "raylib.h"
 #include "data/content_database.h"
 #include "platform/input.h"
+#include "platform/stage_select_input.h"
 #include "render/player_render.h"
 #include "render/layout.h"
 #include "render/bullet_render.h"
 #include "render/enemy_render.h"
+#include "render/stage_select_render.h"
 #include "gameplay/play_state.h"
 
 #include <algorithm>
@@ -51,7 +53,38 @@ void DrawHudFrame(const Layout& l) {
              { 80, 200, 255, 255 });                           // separator
 }
 
-// Placeholder for the screens not drawn yet: results, shop, stage select, ending.
+// Confirmation box over the stage select screen. Drawn only while a dialog is open.
+void DrawStageDialog(const Layout& l, Dialog dialog) {
+    if (dialog == Dialog::None) return;
+
+    const char* message = (dialog == Dialog::ConfirmReplay)
+                              ? "This stage costs one life. Start it?"
+                              : "Leave this run and return to the title?";
+    const char* hint = "Enter: yes     Escape: no";
+
+    DrawRectangleRec(l.play, { 0, 0, 0, 160 });   // dim the screen behind
+
+    const Rectangle box = { l.play.x + l.play.width * 0.1f,
+                            l.play.y + l.play.height * 0.4f,
+                            l.play.width * 0.8f,
+                            l.play.height * 0.2f };
+    DrawRectangleRec(box, { 10, 14, 30, 255 });
+    DrawRectangleLinesEx(box, 2.0f, { 80, 200, 255, 255 });
+
+    const int messageSize = std::max(10, static_cast<int>(12.0f * l.scale));
+    const int hintSize = std::max(8, static_cast<int>(10.0f * l.scale));
+    const int messageY = static_cast<int>(box.y + box.height * 0.25f);
+    const int hintY = static_cast<int>(box.y + box.height * 0.6f);
+
+    DrawText(message,
+             static_cast<int>(box.x + (box.width - MeasureText(message, messageSize)) / 2.0f),
+             messageY, messageSize, WHITE);
+    DrawText(hint,
+             static_cast<int>(box.x + (box.width - MeasureText(hint, hintSize)) / 2.0f),
+             hintY, hintSize, { 200, 220, 255, 255 });
+}
+
+// Placeholder for the screens not drawn yet: results, shop, ending.
 void DrawPlaceholderScreen(int winW, int winH, const char* heading, const char* hint) {
     const int headingSize = 32;
     const int hintSize = 20;
@@ -69,6 +102,9 @@ const char* EndingHeading(const PlayState& play) {
 int main() {
     InitWindow(858, 721, "Bullet-Hell Roguelike");
     SetWindowState(FLAG_WINDOW_RESIZABLE);
+    // raylib closes the window on Escape by default. Escape is used by the stage select
+    // dialogs, so disable that and handle Escape on the title screen below.
+    SetExitKey(KEY_NULL);
     SetTargetFPS(60);
 
     Screen screen = Screen::Title;
@@ -86,6 +122,9 @@ int main() {
         const bool hovered = CheckCollisionPointRec(GetMousePosition(), button);
 
         if (screen == Screen::Title) {
+            if (IsKeyPressed(KEY_ESCAPE)) {
+                break;   // quit from the title, as before
+            }
             const bool clicked = hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
             if (IsKeyPressed(KEY_ENTER) || clicked) {
                 play.emplace(db);
@@ -106,14 +145,22 @@ int main() {
                     update_stage(*play, input, dt);
                     break;
                 }
-                case RunStep::Over:
-                    play.reset();
-                    screen = Screen::Title;
+                case RunStep::StageSelect:
+                    stage_select_input(*play,
+                                       read_cursor_move(),
+                                       IsKeyPressed(KEY_ENTER),
+                                       IsKeyPressed(KEY_ESCAPE));
                     break;
-                default:
+                case RunStep::Results:
+                case RunStep::Shop:
+                case RunStep::Ending:
                     if (IsKeyPressed(KEY_ENTER)) {
                         confirm(*play);
                     }
+                    break;
+                case RunStep::Over:
+                    play.reset();
+                    screen = Screen::Title;
                     break;
             }
         }
@@ -135,8 +182,12 @@ int main() {
                     }
                     break;
                 case RunStep::StageSelect:
-                    DrawPlaceholderScreen(winW, winH, "STAGE SELECT",
-                                          "Press Enter to start the next stage");
+                    DrawHudFrame(layout);
+                    if (play->select) {
+                        draw_stage_select(*play->select, db, layout);
+                    }
+                    DrawRectangleLinesEx(layout.play, 2.0f, { 80, 200, 255, 255 });
+                    DrawStageDialog(layout, play->dialog);
                     break;
                 case RunStep::Results:
                     DrawPlaceholderScreen(winW, winH, "RESULTS", "Press Enter to continue");
@@ -155,6 +206,7 @@ int main() {
         EndDrawing();
     }
     unload_enemy_textures();
+    unload_stage_select_textures();
     CloseWindow();
     return 0;
 }

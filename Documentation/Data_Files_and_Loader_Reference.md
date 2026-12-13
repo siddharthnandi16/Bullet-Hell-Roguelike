@@ -48,6 +48,7 @@ Turns the JSON files into plain structs, stored in maps keyed by id. It runs onc
 8. Every `.json` file in `wave_pools/`. Pools refer to waves, so they load after them.
 9. Every `.json` file in `stages/`. Stages refer to pools, so they load after them.
 10. `check_start_and_final` confirms exactly one stage has `is_start` and exactly one has `is_final`.
+11. `check_progression` checks the `next_stage` chain. Every `next_stage` must name a real stage, and following the chain must not loop. Stages off the chain from the start stage produce a warning and still load.
 
 `content_database.cpp` includes `gameplay/patterns.h` so it can check pattern shape names and parameters at load time. This is the one place where data loading depends on a gameplay header.
 
@@ -67,7 +68,8 @@ Helper functions in the same file:
 | `resolve_patterns(db)` | Runs after all patterns are parsed. Resolves references, rejects loops, computes each pattern's length, and enforces the nesting limit. Details below. |
 | `parse_difficulty(node)` | Reads `"easy"` or `"hard"` into a `Difficulty`. Anything else is an error. |
 | `parse_variant(node, db)` | Reads one stage variant and checks its pool reference and wave counts. Details below. |
-| `parse_stage(node, db)` | Reads one stage file, checks its variant count and cutscene triggers. Details below. |
+| `parse_stage(node, db)` | Reads one stage file: id, name, background, optional image, start and final flags, `next_stage`, variants, and cutscene triggers. Checks variant count and trigger ranges. Details below. |
+| `check_progression(stages)` | Runs after all stages are read. Checks that every `next_stage` names a real stage and that the chain does not loop. Warns about stages the chain never reaches. |
 | `weighted_count(pool, difficulty)` | Counts a pool's entries with weight above 0 at one difficulty. |
 | `parse_wave_pool(node, db)` | Reads one wave pool and checks its entries and intro-wave count. Details below. |
 | `check_start_and_final(stages)` | Confirms exactly one start stage and exactly one final stage across all stage files. |
@@ -123,10 +125,12 @@ Stage variants:
 Stages:
 
 - A stage cannot be both `is_start` and `is_final`.
+- `next_stage` must be a stage id, and must not be empty. Only the final stage may use bare `null`, and the final stage must use it.
+- Unknown keys are rejected. The allowed stage keys are listed under `stages/*.json` below.
 - Start and final stages have exactly one variant. Every other stage has exactly two, one easy and one hard.
 - Each cutscene trigger's `after_wave` is between 1 and the shortest `min_waves` among the stage's variants, so the trigger fires in every variant.
 
-Not yet checked: `boss` and `cutscene` references, which need bosses and cutscenes maps; and `background` paths.
+Not yet checked: `boss` and `cutscene` references, which need bosses and cutscenes maps; and `background` and `image` paths. The loader does not check that these files exist.
 
 ## Data Files
 
@@ -332,6 +336,8 @@ One file per stage. Each file is a single object.
 | `id` | Unique name. |
 | `name` | Display name. |
 | `background` | Path to the background image. Not checked yet. |
+| `image` | Optional. File name of the stage's picture, relative to `Data/textures/`. Shown in its frame on the stage select screen, scaled to fit. Absent or empty means the frame is left blank. A missing file logs a warning and does not stop the game. Not checked at load. |
+| `next_stage` | Stage id unlocked when this stage is cleared. Must name a real stage. Bare `null` on the final stage only. |
 | `is_start` | True for stage 1. Exactly one stage must have this. |
 | `is_final` | True for the final stage. Exactly one stage must have this. Cannot be combined with `is_start`. |
 | `variants` | Start and final stages have one variant. Every other stage has two, one `easy` and one `hard`. |
@@ -356,4 +362,6 @@ Each cutscene trigger:
 
 ### Not yet loaded
 
-These files are described in the design docs but the loader does not read them yet: `bosses/*.json`, `cutscenes/*.json`, `map.json`, and `endings.json`. Stage `boss` and `cutscene` references will be checked against them once they load.
+`endings.json` is loaded. Its fields are not documented here yet, and the ending screen still shows fixed headings ("SECRET ENDING" or "BAD ENDING") rather than the text from the file.
+
+These files are described in the design docs but the loader does not read them yet: `bosses/*.json`, `cutscenes/*.json`, and `map.json`. Stage `boss` and `cutscene` references will be checked against them once they load.

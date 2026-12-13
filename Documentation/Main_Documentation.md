@@ -2,26 +2,43 @@
 
 ## Overview
 
-`main.cpp` runs the window, the title screen, and the playing screen. The title screen has a START GAME button. Starting a run creates a `PlayState`, which owns the player, the trackers, and the wave. Each frame, `main.cpp` reads the keyboard, calls `update_playing`, and draws the result. Gameplay logic lives in `play_state.cpp`, not in `main.cpp`.
+`main.cpp` runs the window and the main loop. It has two top-level screens: the title screen, and a run. A run is one `PlayState`, created when START GAME is pressed and destroyed when the run returns to the title.
+
+Inside a run, the current `RunStep` decides what is on screen and what input does:
+
+| Step | What happens | Input handled by |
+|---|---|---|
+| `StageSelect` | The stage select screen | `stage_select_input` |
+| `Stage` | Gameplay | `update_stage` |
+| `Results`, `Shop`, `Ending` | Placeholder screens | `confirm` (Enter) |
+| `Over` | The run is finished | `main` returns to the title |
+
+Gameplay logic lives in `gameplay/play_state.cpp`. `main.cpp` reads the keyboard, calls those functions, and draws the result. Nothing in `play_state.cpp` calls raylib.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `main.cpp` | Window, title screen, input reading, drawing, main loop |
-| `play_state.h/.cpp` | `PlayerInput`, `PlayState`, `update_playing`: gameplay with no raylib calls |
+| `main.cpp` | Window, title screen, input routing, drawing, main loop, stage select dialogs |
+| `gameplay/play_state.h/.cpp` | `PlayState`, `RunStep`, `Dialog`, `PlayerInput`, `update_stage`, `stage_select_input`, `confirm` |
+| `run/stage_select.h/.cpp` | Stage select logic: frames, status, cursor, line colour. No raylib |
+| `platform/input.h` | `read_direction()`, which returns a `Direction` for movement |
+| `platform/stage_select_input.h/.cpp` | `read_cursor_move()`, which returns one move per key press on the stage select screen |
 | `render/layout.h` | `Layout`, `ComputeLayout`, `ToScreen` |
 | `render/player_render.h` | `draw_player` |
 | `render/bullet_render.h` | `draw_bullets` |
-| `render/enemy_render.h` | `draw_enemies` |
+| `render/enemy_render.h` | `draw_enemies`, `unload_enemy_textures` |
+| `render/stage_select_render.h/.cpp` | `draw_stage_select`: frames, lines, cursor, status box |
 
 Render headers must include the gameplay headers for any type they name. For example, `player_render.h` includes `gameplay/player.h` for `Player`.
 
 ## Constants
 
-- `kPlayW`, `kPlayH`: playfield size in logic units, 384 × 448 (Touhou's 6:7 playfield). One unit is one original Touhou pixel. Declared in a gameplay or layout header that `play_state.cpp` includes.
-- `kWindowH`, `kHudW`: initial window height and the HUD width in screen pixels.
-- `kWindowW`: initial window width, computed from the two values above.
+- `kPlayW`, `kPlayH`: playfield size in logic units, 384 × 448 (Touhou's 6:7 playfield). One unit is one original Touhou pixel. Declared in `render/layout.h`.
+- `kHudW`: width of the HUD in screen pixels, 240.
+- The initial window is 858 × 721 and resizable.
+- Each bullet tracker holds up to 2048 bullets (`BulletTracker(2048, kPlayW, kPlayH)`).
+- The pattern runtime holds up to 100 active patterns. This is a placeholder and will move to `tuning.json`.
 
 ## Layout
 
@@ -37,7 +54,24 @@ Render headers must include the gameplay headers for any type they name. For exa
 
 ## Input
 
-`main.cpp` builds a `PlayerInput` each frame while playing:
+Keys, by step:
+
+| Key | Stage | Stage select | Other steps |
+|---|---|---|---|
+| Arrow keys or WASD | Move | Move the cursor | |
+| Space | Fire (held) | | |
+| Enter | | Start the cursor's stage. Yes in a dialog | Continue to the next screen |
+| Escape | | Ask whether to leave the run. No in a dialog | |
+
+Escape on the title screen quits the game.
+
+### Keys handled by raylib
+
+raylib closes the window on Escape by default. `main` calls `SetExitKey(KEY_NULL)` at startup, so Escape reaches the stage select dialogs. The title screen checks for Escape itself and breaks out of the main loop, so Escape still quits from the title.
+
+### Gameplay input
+
+`main.cpp` builds a `PlayerInput` each frame while on the `Stage` step:
 
 ```cpp
 struct PlayerInput {
@@ -48,89 +82,157 @@ struct PlayerInput {
 };
 ```
 
-The direction comes from `read_direction()` in `platform/input.h`. Gameplay code never reads the keyboard. It only receives `PlayerInput`.
+The direction comes from `read_direction()` in `platform/input.h`, which returns a `Direction` struct. Gameplay code never reads the keyboard. It only receives `PlayerInput`.
+
+### Stage select input
+
+On the `StageSelect` step, `main` calls:
+
+```cpp
+stage_select_input(*play,
+                   read_cursor_move(),          // std::optional<CursorMove>
+                   IsKeyPressed(KEY_ENTER),
+                   IsKeyPressed(KEY_ESCAPE));
+```
+
+`read_cursor_move()` returns the first arrow or WASD press this frame, once per press. Holding a key does not repeat it. Do not also call `confirm` on this step, or Enter is handled twice.
 
 ## Gameplay State
 
 ### PlayState
 
-Defined in `play_state.h`. Owns everything one run needs:
+Defined in `gameplay/play_state.h`. Owns everything one run needs.
 
 | Member | Type | Notes |
 |---|---|---|
 | `db` | `const ContentDatabase&` | Must outlive the state |
-| `player_tracker` | `BulletTracker` | Player bullets, capacity 2048 |
-| `enemy_tracker` | `BulletTracker` | Enemy bullets, capacity 2048 |
-| `player` | `Player` | Fires into `player_tracker` |
-| `wave` | `WaveRunner` | Runs the wave named in the constructor |
+| `player_tracker` | `BulletTracker` | Player bullets |
+| `enemy_tracker` | `BulletTracker` | Enemy bullets |
+| `patterns` | `PatternRuntime` | Active enemy patterns |
+| `player` | `Player` | Fires into `player_tracker`. Ship is hardcoded to `"fighter_jet"` |
+| `run` | `Run` | Progression, bought upgrades, and the clear hookup |
+| `rng` | `Rng` | The run's random numbers |
+| `step` | `RunStep` | Which screen the run is on |
+| `stage_id`, `difficulty` | | The current stage visit |
+| `plan` | `std::optional<StagePlan>` | Engaged while a stage is running |
+| `stage` | `std::optional<StageRunner>` | Engaged while a stage is running |
+| `post` | `std::optional<PostStageFlow>` | Engaged between a stage's end and the next stage |
+| `select` | `std::optional<StageSelectState>` | Engaged while on the stage select screen |
+| `dialog` | `Dialog` | `None`, `ConfirmReplay`, or `ConfirmExit` |
+| `last_clear` | `std::optional<LastClear>` | The stage just cleared. Starts the line on stage select |
+| `ending` | `std::optional<Ending>` | Set when the final stage is cleared |
 
-Members are declared in construction order. `player_tracker` comes before `player` because `Player` keeps a reference to it.
+Members are declared in construction order. The constructor initializes `db`, `player_tracker`, `enemy_tracker`, `player`, and `run` in that order. The rest use their default initializers.
 
-The constructor takes the wave id and selects the ship. The ship is hardcoded to `"fighter_jet"` until ship selection exists. The player gets the ship's starting weapon.
+The constructor adds the ship's starting weapon, then opens the stage select screen. A new run therefore starts on stage select.
 
-### update_playing
+### RunStep
 
-```cpp
-void update_playing(PlayState& s, const PlayerInput& input, double dt);
-```
+| Step | Drawn by | Enter does |
+|---|---|---|
+| `StageSelect` | `draw_stage_select`, the HUD frame, and the dialog if one is open | Handled by `stage_select_input` |
+| `Stage` | Playfield frame, HUD frame, player, both bullet trackers, enemies while a wave runs | Nothing. Input is read every frame |
+| `Results` | Placeholder heading and hint | `confirm` |
+| `Shop` | Placeholder heading and hint | `confirm` |
+| `Ending` | Placeholder heading, "SECRET ENDING" or "BAD ENDING" | `confirm` |
+| `Over` | Nothing | Main discards the run and returns to the title |
 
-Runs one frame of gameplay in this order:
+### Stage select flow
 
-1. Player speed, movement within the playfield, and shooting.
-2. Build a `ConditionContext` with the player's position and `playfield_bottom = kPlayH`.
-3. `wave.tick(world)`: spawns enemies, updates them, and records their shots.
-4. `spawn_enemy_bullets`: turns the shots into enemy bullets.
-5. Moves player bullets and enemy bullets.
-6. `resolve_player_hits`: applies player bullet hits to enemies.
+- `open_stage_select` builds the screen with `build_stage_select`, using the run's progression, the current lives, and `last_clear`. It sets the step to `StageSelect`. It is called from the constructor, and from `sync_step` when the post-stage flow reaches `StageSelect`.
+- `stage_select_input` handles one frame. With a dialog open, Enter means yes and Escape means no, and moves are ignored. With no dialog, Escape opens `ConfirmExit`, a move moves the cursor, and Enter calls `enter_selected_frame`.
+- `enter_selected_frame` does nothing for a frame that is not enterable. For a replay it opens `ConfirmReplay`. Otherwise it starts the stage.
+- `answer_dialog` clears the dialog. `ConfirmExit` with yes sets the step to `Over`. `ConfirmReplay` with yes starts the stage under the cursor.
+- `start_stage` clears `select` and `dialog`. Callers copy the frame's id and difficulty before calling it, since clearing `select` would otherwise destroy the frame they are reading.
 
-Enemy bullets are not yet checked against the player. That step goes after step 5.
+### Stage start
 
-### Where the state lives
+`start_stage(s, id, d)`:
 
-`main.cpp` holds a `std::optional<PlayState> play`. The title screen creates it with `play.emplace(db, "placeholder")` when a run starts. Each run therefore starts from fresh state. The playing screen uses `*play` and does nothing when it is empty.
+1. Looks up the stage and variant. Returns if the variant is missing.
+2. Calls `run.begin_stage(id)`. Returns if the run refuses. A replay takes its life here.
+3. Clears the previous visit's state: the stage, plan, post-stage flow, select state, dialog, both bullet trackers, and the pattern runtime.
+4. Builds the plan and the stage runner.
+5. Sets `step = Stage` and calls `stage->next()` to start the first wave.
+
+### update_stage
+
+`update_stage(s, input, dt)` runs once per frame, only on the `Stage` step. In order:
+
+1. Player speed, movement, and shooting.
+2. If the current wave has already ended, `advance_after_wave` starts the next event and returns.
+3. `stage->tick(world)`. If that ended the wave, returns. This frame's shots and pattern starts are dropped.
+4. Starts each pattern requested this frame, skipping any whose owner has died.
+5. `spawn_enemy_bullets` turns the stage's shots into enemy bullets. Both trackers move.
+6. `resolve_player_hits` applies player bullet hits to enemies. Then the dead are swept.
+7. `patterns.update` runs. It is given a callback that checks whether an enemy handle is still alive.
+8. `resolve_enemy_hits` applies enemy bullet hits to the player. It prints a debug line when a life is lost.
+
+### After a stage
+
+`advance_after_wave` starts the next event. A boss event calls `on_boss_defeated` at once, since there is no boss fight yet. When the stage completes, `finish_stage` runs:
+
+1. For the final stage, reads `last_cleared_difficulty()` before the clear. The ending depends on it.
+2. Calls `run.on_stage_cleared(stage, difficulty)`.
+3. Sets `last_clear` to the stage and difficulty just played.
+4. For the final stage, sets `ending`. `one_credit` is always true until continues exist.
+5. Resets the stage and plan, creates the post-stage flow, and calls `sync_step`.
+
+`sync_step` maps the post-stage step onto `RunStep`. `StageSelect` calls `open_stage_select`, so the screen rebuilds with the new line.
 
 ## Drawing
 
-- `DrawPlayfieldFrame(layout)`: fills the playfield with black and draws a blue border.
-- `DrawHudFrame(layout)`: fills the HUD area and draws a separator line. The HUD is empty for now.
-- `DrawTitle(winW, winH, button, hovered)`: draws the title text and the START GAME button, centred on the window.
+`main.cpp` draws each frame between `BeginDrawing` and `EndDrawing`, after the logic for that frame:
 
-While playing, `main.cpp` draws in this order:
+- **Title:** `DrawTitle` draws the title text and the START GAME button, centred on the window.
+- **Stage:** `DrawPlayfieldFrame`, `DrawHudFrame`, `draw_player`, `draw_bullets` for the player's bullets, `draw_bullets` for the enemy bullets, then `draw_enemies` if a wave is running.
+- **StageSelect:** `DrawHudFrame`, then `draw_stage_select` if `select` is engaged, then the playfield border, then `DrawStageDialog` if a dialog is open.
+- **Results, Shop, Ending:** `DrawPlaceholderScreen` with a heading and a hint.
 
-1. Playfield frame.
-2. HUD frame.
-3. `draw_player(play->player, layout)`.
-4. `draw_bullets(play->player_tracker, layout, db.palette)`.
-5. `draw_bullets(play->enemy_tracker, layout, db.palette)`.
-6. `draw_enemies(play->wave.enemies(), layout)`.
+`DrawStageDialog` dims the playfield and draws a box with the message and "Enter: yes     Escape: no". The message is "This stage costs one life. Start it?" for a replay, and "Leave this run and return to the title?" for an exit.
 
 Drawing reads state and never changes it.
 
 ## Title Screen
 
-- `enum class Screen { Title, Playing, Shop, Paused, Map_Screen }` tracks the current screen. Only `Title` and `Playing` are used. `Shop`, `Paused`, and `Map_Screen` are placeholders.
 - `StartButtonRect(winW, winH)` returns the button rectangle in screen space.
-- Enter or a left click on the button creates the run and switches to `Playing`.
-- There is no way back to the title screen yet.
+- Enter or a left click on the button creates the run with `play.emplace(db)` and switches to the `Run` screen.
+- Escape quits the game.
+- The Practice button is planned. It is not built.
 
 ## Main Loop
 
-1. Read the frame time, capped at 0.05 seconds, and the window size.
-2. Compute the layout, the button rectangle, and the hover state.
-3. On the title screen, start a run on Enter or a click.
-4. On the playing screen, read the keyboard into `PlayerInput` and call `update_playing`. If `wave.finished()` is true, nothing happens yet.
-5. Begin drawing. The title screen draws the title. The playing screen draws the frames, the player, both bullet trackers, and the enemies.
-6. End drawing.
+1. Read the frame time, capped at 0.05 seconds, the window size, the layout, and the button rectangle.
+2. On the title screen, handle Escape, then start a run on Enter or a click.
+3. On the run screen, switch on `play->step`:
+   - `Stage`: read the keyboard into `PlayerInput` and call `update_stage`.
+   - `StageSelect`: call `stage_select_input`.
+   - `Results`, `Shop`, `Ending`: Enter calls `confirm`.
+   - `Over`: destroy the run and return to the title.
+4. Begin drawing. Draw the screen for the current step.
+5. End drawing.
+
+On exit, `main` calls `unload_enemy_textures` and `CloseWindow`.
 
 ## Known Limitations
 
-- The wave-finished case is a placeholder. The game does not move to another wave or stage.
-- The window's initial size (858 × 721) is the smallest size with no unused space at the current layout. Other sizes show a gap.
+- **Results, Shop, and Ending are placeholders.** The shop cannot buy anything, and the ending shows fixed headings rather than the text in `endings.json`.
+- **Lives at zero do not end the run.** The player keeps playing at zero lives. Continues are not built, so the continue lock is always off.
+- **Bosses are placeholders.** The boss counts as defeated when the waves run out.
+- **Cutscenes are not played.** Cutscene ids are returned and ignored.
+- **Practice is not built.** There is no title button and no path to it.
+- **Dialogs are drawn in `main.cpp`.** They are not in the stage select renderer. Moving them there is an option if the renderer should own all of the screen.
+- **Stage pictures load on first draw.** `draw_stage_select` loads each picture from `Data/textures/` the first time it is shown. The path is fixed to `Data/`, the same folder `main` loads content from.
+- **Escape does nothing during a stage.** It only quits from the title, or opens a dialog on the stage select screen.
+- **Debug output.** `resolve_enemy_hits` prints a line each time the player loses a life. Remove it before release.
 
 ## Change Log
 
-- Gameplay moved out of `main.cpp` into `PlayState` and `update_playing`.
-- `main.cpp` builds a `PlayerInput` from the keyboard and no longer touches the trackers or wave directly.
-- The playing screen draws enemy bullets as well as player bullets.
-- The run state is created when a run starts, held in a `std::optional`.
-- `resolve_player_hits` moved from `main.cpp` to `play_state.cpp`.
+- Gameplay moved out of `main.cpp` into `PlayState`, `update_stage`, and `stage_select_input`.
+- `main.cpp` routes input by `RunStep`, and no longer calls `update_playing` or `wave`.
+- `RunStep` gained `StageSelect` in place of the auto-picked stage. Enter on that step goes through `stage_select_input`.
+- The stage select screen is drawn with `draw_stage_select`. Its replay and exit dialogs are drawn by `DrawStageDialog`.
+- Escape is no longer a raylib exit key during a run. `SetExitKey(KEY_NULL)` is set, and Escape quits only from the title.
+- `PlayState` gained `select`, `dialog`, and `last_clear`. `finish_stage` sets `last_clear`.
+- `choose_next_stage` was removed.
+- The player's bullets and the enemy bullets are drawn in separate calls.
