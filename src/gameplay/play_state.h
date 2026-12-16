@@ -29,13 +29,16 @@ enum class RunStep { StageSelect, Stage, Results, Shop, Ending, Over };
 // The confirmation open on the stage select screen. None means the grid takes input.
 enum class Dialog { None, ConfirmReplay, ConfirmExit };
 
-// One playthrough, from the first stage to the ending. Created when a run starts.
-// Member order matters: the constructor initializes db, player_tracker, enemy_tracker,
+// One playthrough, from the first stage to the ending. Created when a run or a practice session starts.
+// Member order matters: the constructor initializes db, mode, player_tracker, enemy_tracker,
 // player, and run in this order. Everything else uses its default initializer.
 struct PlayState {
-    explicit PlayState(const ContentDatabase& db);
+    // Run: a real playthrough, with progression and lives.
+    // Practice: every stage is open at both difficulties, and nothing is recorded to progression.
+    explicit PlayState(const ContentDatabase& db, SelectMode mode = SelectMode::Run);
 
     const ContentDatabase& db;
+    const SelectMode mode;
     BulletTracker player_tracker;
     BulletTracker enemy_tracker;
     PatternRuntime patterns{100};   // placeholder cap; move to tuning.json later
@@ -56,7 +59,7 @@ struct PlayState {
     std::optional<StageSelectState> select;
     Dialog dialog = Dialog::None;
 
-    // The stage just cleared. Set in finish_stage. The stage select line starts here.
+    // The stage just cleared. Set in finish_stage in Run mode only. The stage select line starts here.
     std::optional<LastClear> last_clear;
 
     // Set when the final stage is cleared. Used by the ending screen.

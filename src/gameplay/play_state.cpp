@@ -56,11 +56,12 @@ bool resolve_enemy_hits(BulletTracker& enemy_bullets, Player& player) {
 
 // Starts a stage visit. Returns false if the variant is missing or the run refuses the start.
 // The id is taken by reference, so callers must pass a copy when it lives in s.select.
+// In Practice the run is not asked: no lock, no life cost.
 bool start_stage(PlayState& s, const std::string& id, Difficulty d) {
     const StageDef& stage = s.db.stages.at(id);
     const StageVariant* variant = stage.variant(d);
     if (variant == nullptr) return false;
-    if (!s.run.begin_stage(id)) return false;   // takes a life on a replay
+    if (s.mode == SelectMode::Run && !s.run.begin_stage(id)) return false;   // takes a life on a replay
 
     // Drop the previous visit's state before building the new one.
     s.stage.reset();
@@ -83,11 +84,12 @@ bool start_stage(PlayState& s, const std::string& id, Difficulty d) {
     return true;
 }
 
-// Builds the stage select screen from the run's progression. Sets step to StageSelect.
+// Builds the stage select screen. Sets step to StageSelect.
+// In Practice the progression is ignored and no line is drawn, because last_clear is never set there.
 void open_stage_select(PlayState& s) {
     s.step = RunStep::StageSelect;
     s.dialog = Dialog::None;
-    s.select = build_stage_select(s.db, s.run.progression(), SelectMode::Run,
+    s.select = build_stage_select(s.db, s.run.progression(), s.mode,
                                   s.player.get_current_lives(),
                                   /*hard_locked=*/false,   // continue system not built yet
                                   s.last_clear);
@@ -106,11 +108,13 @@ void sync_step(PlayState& s) {
 
 // Called once the stage has run to Complete. This is the single clear hookup,
 // for both a boss at 0 HP and a boss timeout.
+// In Practice nothing is recorded, and the final stage always shows the bad ending.
 void finish_stage(PlayState& s) {
     const StageDef& stage = s.db.stages.at(s.stage_id);
+    const bool practice = s.mode == SelectMode::Practice;
 
     std::optional<Difficulty> ending_source;
-    if (stage.is_final) {
+    if (stage.is_final && !practice) {
         // Read before the clear. on_stage_cleared overwrites the last cleared difficulty,
         // and the ending depends on the stage before this one.
         ending_source = s.run.progression().last_cleared_difficulty();
@@ -119,17 +123,20 @@ void finish_stage(PlayState& s) {
         }
     }
 
-    s.run.on_stage_cleared(stage, s.difficulty);
-    s.last_clear = LastClear{stage.id, s.difficulty};
+    if (!practice) {
+        s.run.on_stage_cleared(stage, s.difficulty);
+        s.last_clear = LastClear{stage.id, s.difficulty};
+    }
 
     if (stage.is_final) {
         // one_credit is true until the continue system exists, as agreed.
-        s.ending = select_ending(*ending_source, /*one_credit=*/true);
+        // Practice is never a 1CC, so it always gets the bad ending.
+        s.ending = practice ? Ending::Bad : select_ending(*ending_source, /*one_credit=*/true);
     }
 
     s.stage.reset();
     s.plan.reset();
-    s.post.emplace(stage.is_final, /*practice=*/false);
+    s.post.emplace(stage.is_final, practice);
     sync_step(s);
 }
 
@@ -186,8 +193,9 @@ void answer_dialog(PlayState& s, bool yes) {
 }  // namespace
 
 
-PlayState::PlayState(const ContentDatabase& db_in)
+PlayState::PlayState(const ContentDatabase& db_in, SelectMode mode_in)
     : db(db_in),
+      mode(mode_in),
       player_tracker(2048, kPlayW, kPlayH),
       enemy_tracker(2048, kPlayW, kPlayH),
       // Placeholder: the ship is hardcoded until ship selection exists.
