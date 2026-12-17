@@ -13,6 +13,7 @@ waves end -> StartBoss -> start_boss -> boss_pool (body Enemy) + BossFsm
                                                               |
 update_stage (boss active): BossFsm::tick -> script -> shots, pattern starts
                             -> transitions -> events -> screen clear, capture bonus
+                            -> fight ends -> clear bonus + capture bonus -> shop
 ```
 
 Gameplay code does not call raylib. The boss has no separate hitbox code. Player bullets collide with it through the same `resolve_player_hits` function used for wave enemies.
@@ -29,7 +30,7 @@ Gameplay code does not call raylib. The boss has no separate hitbox code. Player
 | `src/gameplay/enemy.h/.cpp` | `set_position`, `set_health`, `shot_for` |
 | `src/gameplay/pattern_runtime.h/.cpp` | `cancel_owner` |
 | `src/economy/currency.h/.cpp` | `Ledger`. `earn` adds to currency and score. |
-| `src/run/play_state.h/.cpp` | `boss_pool`, `boss`, `pending_capture_bonus`, `ledger`, boss update and defeat path |
+| `src/run/play_state.h/.cpp` | `boss_pool`, `boss`, `pending_capture_bonus`, `ledger`, boss update, `pay_boss_rewards`, defeat path |
 
 ## 3. Boss File Format
 
@@ -58,7 +59,7 @@ Each file is one object. The `id` is used for lookup, not the filename.
 | `body_enemy` | string | Enemy id from `enemies.json`. Supplies the body's size, glyph, and color. |
 | `start_x`, `start_y` | number | Where the body spawns, in logic units. |
 | `max_health` | int | Health the boss starts with and the base for health fractions. Must be positive. |
-| `clear_bonus` | int | Currency paid on defeat. Must be 0 or more. |
+| `clear_bonus` | int | Currency paid when the fight ends, whether by defeat or by a final-spell timeout. Must be 0 or more. |
 | `start_state` | string | State id the fight begins in. |
 | `states` | array | One or more states. |
 
@@ -144,7 +145,7 @@ struct BossEvent {
 struct BossFrame {
     EnemyPool& enemies;        // the boss pool
     PatternRuntime& patterns;
-    ConditionContext world;    // player position and playfield bottom
+    ConditionContext world;    // player position and playfield bounds
 };
 ```
 
@@ -225,7 +226,7 @@ std::unique_ptr<BossFsm> start_boss(const BossDef& def, const ContentDatabase& d
 
 A free function in `boss.cpp`. It builds a `SpawnDef` from `def.body_enemy`, `def.start_x`, and `def.start_y`, with an empty script and `end_behavior` of `exit`. It calls `Enemy::from_spawn`, then `set_health(def.max_health)`, adds the body to `boss_pool`, and returns a `BossFsm` that owns the handle. The body's own script never runs, because `boss_pool` is never ticked by `update_enemies`.
 
-`begin_boss` in `play_state.cpp` looks up the boss with `variant->boss_id` and stores the result in `s.boss`.
+`begin_boss` in `play_state.cpp` calls `current_boss_def(s)`, which looks up the boss through the stage variant's `boss_id`, and stores the result in `s.boss`.
 
 ### 8.2 update_stage
 
@@ -237,52 +238,65 @@ A free function in `boss.cpp`. It builds a `SpawnDef` from `def.body_enemy`, `de
 
 `update_boss` does these, in order:
 
-1. Build a `ConditionContext` with the player's position and the playfield bottom.
+1. Build a `ConditionContext` with the player's position and the playfield bounds.
 2. `s.boss->tick(frame, shots)`, then `spawn_enemy_bullets` for the returned shots.
 3. Move player and enemy bullets.
 4. `resolve_player_hits` against `boss_pool`, then `sweep_dead`.
 5. Update patterns, with owner liveness checked against `boss_pool`.
 6. If `resolve_enemy_hits` hit the player, call `note_life_lost` on the boss.
 7. Drain events. On `SpellEnded`, clear all bullets and patterns. If captured, add the bonus to `pending_capture_bonus`.
-8. If `s.boss->finished()`, which covers both defeat and a final-spell timeout, reset `s.boss` and `boss_pool`, clear bullets, call `stage->on_boss_defeated()`, then call `next()`. On `Complete`, call `finish_stage`.
+8. If `s.boss->finished()`, which covers both defeat and a final-spell timeout:
+   1. `pay_boss_rewards(s)` pays the clear bonus and any pending capture bonuses into `s.ledger`.
+   2. Reset `s.boss` and `boss_pool`, and clear bullets.
+   3. Call `stage->on_boss_defeated()`, then `next()`.
+   4. On `Complete`, call `finish_stage`, which opens the post-stage flow and the shop.
 
 The boss is not checked against `s.stage` methods during the fight. Calling `StageRunner::enemies()`, `shots()`, or `pattern_starts()` while no wave is running throws `StageRunner: no wave is running`. This was the cause of an earlier crash.
 
-### 8.3 finish_stage and payouts
+### 8.3 Payouts
 
-`pay_capture_bonus(Ledger&, int& pending)` adds `pending` to the ledger and resets it to 0. It runs at the top of `finish_stage` in every mode, so Practice also receives the bonus. `PlayState` owns the `Ledger` member (`s.ledger`).
+Boss payouts happen in `pay_boss_rewards`, called from the finished branch of `update_boss`. This runs before the shop opens, so the player sees the new currency when the shop appears.
+
+- `current_boss_def(s)` returns the `BossDef` for the current stage variant.
+- `pay_boss_rewards(s)` calls `s.ledger.earn(clear_bonus)`, then `pay_capture_bonus(s.ledger, s.pending_capture_bonus)`.
+- `pay_capture_bonus(Ledger&, int& pending)` adds `pending` through `earn` and resets it to 0, so a bonus cannot be paid twice.
+
+The payout runs in both Run and Practice, so the Practice score display receives the bonus. `PlayState` owns the `Ledger` member (`s.ledger`).
+
+A final-spell timeout takes the same branch as defeat, so it pays the clear bonus as well (see 9).
 
 `Ledger::earn` adds the amount to both currency and score. Spending reduces currency only.
 
 ### 8.4 Drawing
 
-The draw code must draw `boss_pool` while a boss is active. The crash fix also changed which pool `main.cpp` draws, so confirm that the boss body is visible during a fight.
+The draw code must draw `boss_pool` while a boss is active. The crash fix also changed which pool `main.cpp` draws, so confirm that the boss body is visible during a fight (see TBA).
 
 ## 9. Decisions
 
 Confirmed by the owner:
 
-1. **A final-spell timeout ends the fight.** It takes the same path as defeat: the stage clears and `on_boss_defeated` runs. The body is removed.
+1. **A final-spell timeout ends the fight and pays the clear bonus**, the same as a defeat. The stage clears and `on_boss_defeated` runs. The body is removed.
 2. **Spell end clears the screen.** All bullets and patterns are removed when a spell ends, whether by health or timer.
 3. **`actx_` does not reset between states.**
 4. **The boss start position is in the boss file** (`start_x`, `start_y`).
 5. **The single state model stays.** No `phases` shorthand.
+6. **Clear bonus and capture bonuses are paid right after the fight ends**, before the shop appears.
 
 Implemented but not yet confirmed by the owner:
 
-6. **Health thresholds are boss-wide fractions.** `at_or_below: 0.5` means half of `max_health`.
-7. **Defeat overrides all states**, including a spell in progress, and ends that spell without capture.
-8. **Transitions are skipped on the entry frame** of each state.
+7. **Health thresholds are boss-wide fractions.** `at_or_below: 0.5` means half of `max_health`.
+8. **Defeat overrides all states**, including a spell in progress, and ends that spell without capture.
+9. **Transitions are skipped on the entry frame** of each state.
 
-## 10. Known Gaps
+## 10. TBA
 
-- **Clear bonus is not paid.** `update_boss` stages the defeat but does not call `earn(def.clear_bonus)`.
-- **Shop does not open.** Defeat leads to `on_boss_defeated` on the stage, but the shop is not triggered from the boss path.
-- **Cutscenes are not wired.** `event_name(BossEvent)` is not written, and `update_boss` does not check the cutscene queue or call `on_event`.
-- **Bomb notifications are missing.** Nothing calls `note_bomb_used`, because there is no bomb input yet.
-- **Contact damage** from the boss body is not applied.
-- **Body max health** still reports the enemy definition's value (see 7.2).
-- **Stage `boss` references** are checked only if `parse_stage` looks up `db.bosses`.
-- **Portrait** is not drawn in the boss UI, and the path is not checked.
-- **Pattern cancel on state change** is implemented, but no test covers it.
-- **No tests** exist for the boss loader, transitions, the capture rule, or `cancel_owner`.
+Work still to be done for the boss system:
+
+1. **Tests** for the loader, transitions, the capture rule, `cancel_owner`, and the payout.
+2. **Contact damage** from the boss body.
+3. **Cutscenes**: write `event_name(BossEvent)`, and call `on_event` from `update_boss`.
+4. **Bomb notifications**: wire `note_bomb_used` once bombs exist.
+5. **Body max health**: `body->max_health()` reports 8 from `scout_drone`. Anything that reads it, such as a health bar, shows the wrong value (see 7.2).
+6. **Stage `boss` id check** in `parse_stage`, against `db.bosses`.
+7. **Drawing**: confirm `main.cpp` draws `boss_pool` during a fight.
+8. **Portrait**: check the path and draw it in the boss UI.

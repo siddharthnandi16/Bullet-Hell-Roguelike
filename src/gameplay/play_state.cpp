@@ -2,6 +2,7 @@
 #include "enemy_fire.h"
 #include "render/layout.h"
 #include "gameplay/player.h"
+#include "economy/currency.h"
 
 #include <cstdio>
 #include <stdexcept>
@@ -150,11 +151,30 @@ void clear_bullets(PlayState& s) {
     s.patterns.clear();
 }
 
-void begin_boss(PlayState& s) {
+// The boss definition for the current stage variant.
+const BossDef& current_boss_def(const PlayState& s) {
     const StageDef& stage = s.db.stages.at(s.stage_id);
     const StageVariant* variant = stage.variant(s.difficulty);
-    const BossDef& def = s.db.bosses.at(variant->boss_id);
-    s.boss = start_boss(def, s.db, s.boss_pool);
+    return s.db.bosses.at(variant->boss_id);
+}
+// Pays the capture bonuses earned during this stage. Runs in every mode, because
+// the Practice score display needs it too.
+void pay_capture_bonus(Ledger& ledger, int& pending) {
+    if (pending > 0) {
+        ledger.earn(pending);
+        pending = 0;
+    }
+}
+
+// Pays the boss clear bonus and any capture bonuses from this fight.
+// Runs as soon as the fight ends, before the shop opens.
+void pay_boss_rewards(PlayState& s) {
+    s.ledger.earn(current_boss_def(s).clear_bonus);
+    pay_capture_bonus(s.ledger, s.pending_capture_bonus);
+}
+
+void begin_boss(PlayState& s) {
+    s.boss = start_boss(current_boss_def(s), s.db, s.boss_pool);
 }
 
 // One frame of the boss fight. Runs in place of the wave path.
@@ -196,6 +216,8 @@ void update_boss(PlayState& s, double dt) {
     }
 
     if (s.boss->finished()) {
+        //Pays all pending rewards
+         pay_boss_rewards(s); 
         // Covers both defeat and a final-spell timeout, which ends the fight.
         s.boss.reset();
         s.boss_pool = EnemyPool{};
@@ -326,7 +348,10 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
     ConditionContext world;
     world.player_x = static_cast<float>(s.player.x());
     world.player_y = static_cast<float>(s.player.y());
-    world.playfield_bottom = static_cast<float>(kPlayH);
+    world.playfield_left = 0.0f;
+    world.playfield_right = kPlayW;
+    world.playfield_top = 0.0f;
+    world.playfield_bottom = kPlayH;
     // Cutscene ids are ignored until the cutscene queue exists.
     s.stage->tick(world);
 
@@ -360,3 +385,5 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
 
     resolve_enemy_hits(s.enemy_tracker, s.player);
 }
+
+

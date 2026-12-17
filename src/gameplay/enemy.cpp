@@ -3,7 +3,20 @@
 #include "enemy_script.h"
 
 #include <utility>
+namespace {
 
+// An enemy this far past any edge is removed. It is larger than the biggest enemy,
+// so an enemy that is still partly on screen is never removed.
+constexpr float kOffscreenMargin = 32.0f;
+
+bool outside_playfield(float x, float y, const ConditionContext& world) {
+    return x < world.playfield_left - kOffscreenMargin ||
+           x > world.playfield_right + kOffscreenMargin ||
+           y < world.playfield_top - kOffscreenMargin ||
+           y > world.playfield_bottom + kOffscreenMargin;
+}
+
+}  // namespace
 // ---- EnemyPool ----
 
 EnemyHandle EnemyPool::spawn(Enemy enemy) {
@@ -165,7 +178,9 @@ void Enemy::tick(const ConditionContext& world,
     }
     actx_.pattern_requests.clear();
 
-    if (actx_.despawn_requested || script_.finished()) {
+    // Checked last, and independent of the script, so every exit removes the enemy.
+    if (actx_.despawn_requested || script_.finished() ||
+        outside_playfield(x_, y_, world)) {
         despawn_ = true;
     }
 }

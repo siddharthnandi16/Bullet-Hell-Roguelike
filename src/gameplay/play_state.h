@@ -11,6 +11,7 @@
 #include "run/stage_select.h"
 #include "util/rng.h"
 #include "gameplay/boss.h"
+#include "economy/currency.h"
 #include <memory>
 #include <optional>
 #include <string>
@@ -68,7 +69,7 @@ int pending_capture_bonus = 0;       // summed from captured spells, not yet pai
 
     // Set when the final stage is cleared. Used by the ending screen.
     std::optional<Ending> ending;
-
+    Ledger ledger;
   
 };
 
@@ -86,3 +87,4 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt);
 //   escape: Escape was pressed this frame
 // While a dialog is open, Enter means yes and Escape means no, and the grid ignores moves.
 void stage_select_input(PlayState& s, std::optional<CursorMove> move, bool enter, bool escape);
+
