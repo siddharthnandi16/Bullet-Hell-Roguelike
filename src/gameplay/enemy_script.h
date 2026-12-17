@@ -11,7 +11,7 @@
 // What happens when the last command finishes.
 //   Exit: the exit step (added by build_runner) moves the enemy off screen, then it despawns.
 //   Loop: the script restarts from its first command and never despawns on its own.
-enum class EndBehavior { Exit, Loop };
+enum class EndBehavior { Exit, Loop, Hold };
 
 // Holds one enemy's script text: comma-separated commands such as
 // "move(left, 1), shoot(blaster)". owner_index identifies the enemy that runs it.
@@ -40,27 +40,47 @@ public:
         : steps_(std::move(steps)), loop_(end == EndBehavior::Loop) {}
 
     void tick(ActionContext& actx, const ConditionContext& cond) {
-        if (finished()) {
-            return;
-        }
-        ConditionContext c = cond;
-        c.frame_in_action = frame_in_step_;
-
-        steps_[index_]->apply(actx, c);
-        ++frame_in_step_;
-
-        if (steps_[index_]->finished(actx, c)) {
-            ++index_;
-            frame_in_step_ = 0;
-            if (loop_ && index_ >= steps_.size()) {
-                index_ = 0;
-            }
-        }
+    if (finished()) {
+        return;
     }
+
+    ConditionContext c = cond;
+    c.frame_in_action = frame_in_step_;
+
+    steps_[index_]->apply(actx, c);
+    ++frame_in_step_;
+
+    if (!steps_[index_]->finished(actx, c)) {
+        return;
+    }
+
+    const bool last = (index_ + 1 == steps_.size());
+
+    if (!last) {
+        ++index_;
+        frame_in_step_ = 0;
+        return;
+    }
+
+    switch (end_) {
+        case EndBehavior::Exit:
+            index_ = steps_.size();   // one past the end, so finished() is true
+            break;
+        case EndBehavior::Loop:
+            index_ = 0;
+            frame_in_step_ = 0;
+            break;
+        case EndBehavior::Hold:
+            // Stay on the last step. Its apply() keeps running each frame,
+            // and finished() stays false.
+            break;
+    }
+}
 
     bool finished() const { return index_ >= steps_.size(); }
 
 private:
+    EndBehavior end_;
     std::vector<std::unique_ptr<ScriptStep>> steps_;
     bool loop_;
     std::size_t index_ = 0;

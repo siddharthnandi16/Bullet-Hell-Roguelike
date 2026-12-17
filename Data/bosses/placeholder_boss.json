@@ -1,0 +1,52 @@
+{
+  "id": "placeholder_boss",
+  "concept": "placeholder: swarm intelligence",
+  "portrait": "textures/portraits/placeholder_boss.png",
+  "body_enemy": "scout_drone",
+  "start_x": 200,
+  "start_y": 100,
+  "max_health": 50,
+  "clear_bonus": 500,
+  "start_state": "plain_1",
+  "states": [
+    {
+      "id": "plain_1",
+      "kind": "plain",
+      "end_behavior": "loop",
+      "script": "set_speed(40), move(left, 2), fire_pattern(circle_burst), wait(1), move(right, 2), fire_pattern(circle_burst), wait(1)",
+      "transitions": [
+        { "when": "health", "at_or_below": 0.75, "to": "spell_1" }
+      ]
+    },
+    {
+      "id": "spell_1",
+      "kind": "spell",
+      "capture_bonus": 1000,
+      "end_behavior": "loop",
+      "script": "set_speed(30), move(down, 1), fire_pattern(circle_burst), wait(1), move(up, 1), fire_pattern(circle_burst), wait(1)",
+      "transitions": [
+        { "when": "timer", "frames": 1800, "to": "plain_2" },
+        { "when": "health", "at_or_below": 0.5, "to": "plain_2" }
+      ]
+    },
+    {
+      "id": "plain_2",
+      "kind": "plain",
+      "end_behavior": "loop",
+      "script": "set_speed(50), move(left, 1), fire_pattern(circle_burst), wait(1), move(right, 1), fire_pattern(circle_burst), wait(1)",
+      "transitions": [
+        { "when": "health", "at_or_below": 0.25, "to": "spell_2" }
+      ]
+    },
+    {
+      "id": "spell_2",
+      "kind": "spell",
+      "capture_bonus": 2000,
+      "end_behavior": "loop",
+      "script": "set_speed(40), move(down, 1), fire_pattern(circle_burst), wait(1), move(up, 1), fire_pattern(circle_burst), wait(1)",
+      "transitions": [
+        { "when": "timer", "frames": 3600, "to": "end" }
+      ]
+    }
+  ]
+}

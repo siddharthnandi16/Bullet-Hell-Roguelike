@@ -52,6 +52,7 @@ public:
     // Removes every active instance. Bullets already fired are not touched here.
     // failed_starts() is kept, so the count covers the whole run.
     void clear() { instances_.clear(); }
+    void cancel_owner(EnemyHandle owner);
 
 private:
     void remove_at(std::size_t i);

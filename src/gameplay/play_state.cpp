@@ -72,6 +72,10 @@ bool start_stage(PlayState& s, const std::string& id, Difficulty d) {
     s.player_tracker.clear();
     s.enemy_tracker.clear();
     s.patterns.clear();
+        s.patterns.clear();
+    s.boss.reset();
+    s.boss_pool = EnemyPool{};
+    s.pending_capture_bonus = 0;
 
     const WavePool& pool = s.db.wave_pools.at(variant->wave_pool_id);
     s.plan.emplace(build_stage_plan(stage, d, pool, s.db.waves, s.rng));
@@ -140,13 +144,77 @@ void finish_stage(PlayState& s) {
     sync_step(s);
 }
 
-// Called when the wave has ended. Starts the next wave, runs the boss, or finishes the stage.
+void clear_bullets(PlayState& s) {
+    s.player_tracker.clear();
+    s.enemy_tracker.clear();
+    s.patterns.clear();
+}
+
+void begin_boss(PlayState& s) {
+    const StageDef& stage = s.db.stages.at(s.stage_id);
+    const StageVariant* variant = stage.variant(s.difficulty);
+    const BossDef& def = s.db.bosses.at(variant->boss_id);
+    s.boss = start_boss(def, s.db, s.boss_pool);
+}
+
+// One frame of the boss fight. Runs in place of the wave path.
+void update_boss(PlayState& s, double dt) {
+    ConditionContext world;
+    world.player_x = static_cast<float>(s.player.x());
+    world.player_y = static_cast<float>(s.player.y());
+    world.playfield_bottom = static_cast<float>(kPlayH);
+
+    EnemyPool& pool = s.boss_pool;
+    BossFrame frame{pool, s.patterns, world};
+
+    std::vector<WeaponShot> shots;
+    s.boss->tick(frame, shots);
+    spawn_enemy_bullets(shots, s.db, s.enemy_tracker);
+
+    s.player_tracker.update(dt);
+    s.enemy_tracker.update(dt);
+
+    resolve_player_hits(s.player_tracker, pool);
+    pool.sweep_dead();
+
+    s.patterns.update(s.enemy_tracker,
+                      [&pool](EnemyHandle h) { return pool.alive(h); });
+
+    if (resolve_enemy_hits(s.enemy_tracker, s.player)) {
+        s.boss->note_life_lost();
+    }
+
+    // Events are drained after this frame's damage, so a spell that ends
+    // this frame is judged on everything that happened in it.
+    for (const BossEvent& ev : s.boss->drain_events()) {
+        if (ev.kind == BossEventKind::SpellEnded) {
+            clear_bullets(s);   // spell end clears the screen
+            if (ev.captured) {
+                s.pending_capture_bonus += ev.capture_bonus;
+            }
+        }
+    }
+
+    if (s.boss->finished()) {
+        // Covers both defeat and a final-spell timeout, which ends the fight.
+        s.boss.reset();
+        s.boss_pool = EnemyPool{};
+        clear_bullets(s);
+        s.stage->on_boss_defeated();
+
+        StageEvent ev = s.stage->next();
+        if (ev.kind == StageEventKind::Complete) {
+            finish_stage(s);
+        }
+    }
+}
+
+// Called once the wave has ended. Starts the boss, or finishes the stage.
 void advance_after_wave(PlayState& s) {
     StageEvent ev = s.stage->next();
-    while (ev.kind == StageEventKind::StartBoss) {
-        // Placeholder: there is no boss fight yet, so the boss counts as defeated at once.
-        s.stage->on_boss_defeated();
-        ev = s.stage->next();
+    if (ev.kind == StageEventKind::StartBoss) {
+        begin_boss(s);
+        return;
     }
     if (ev.kind == StageEventKind::Complete) {
         finish_stage(s);
@@ -244,11 +312,16 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
     s.player.compute_current_speed(input.moving_diagonally, input.slow_mode);
     s.player.move(input.dx, input.dy, dt, 0.0, kPlayW, 0.0, kPlayH);
     s.player.update_shooting(input.fire_held);
+     if (s.boss) {
+        update_boss(s, dt);
+        return;
+    }
 
     if (s.stage->wave_ended()) {
         advance_after_wave(s);
         return;
     }
+   
 
     ConditionContext world;
     world.player_x = static_cast<float>(s.player.x());

@@ -10,7 +10,8 @@
 #include "run/stage_runner.h"
 #include "run/stage_select.h"
 #include "util/rng.h"
-
+#include "gameplay/boss.h"
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -42,6 +43,9 @@ struct PlayState {
     BulletTracker player_tracker;
     BulletTracker enemy_tracker;
     PatternRuntime patterns{100};   // placeholder cap; move to tuning.json later
+EnemyPool boss_pool;                 // the boss body lives here, not in the wave pool
+std::unique_ptr<BossFsm> boss;       // engaged while a boss fight is running
+int pending_capture_bonus = 0;       // summed from captured spells, not yet paid out
     Player player;
     Run run;
     Rng rng = Rng::from_device();
@@ -64,6 +68,8 @@ struct PlayState {
 
     // Set when the final stage is cleared. Used by the ending screen.
     std::optional<Ending> ending;
+
+  
 };
 
 // Advances the screen the player is on. Enter does this on the placeholder screens.

@@ -193,6 +193,14 @@ WeaponShot Enemy::shot_for(const std::string& weapon_name, float aim_deg) const 
     throw DataError("enemy '" + def_->id + "' script fires unknown weapon '" + weapon_name + "'");
 }
 
+void Enemy::set_position(float x, float y) {
+    x_ = x;
+    y_ = y;
+}
+
+void Enemy::set_health(int health) {
+    health_ = health;
+}
 // ---- Update ----
 
 void update_enemies(EnemyPool& enemies,

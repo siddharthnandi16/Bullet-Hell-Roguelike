@@ -1,5 +1,12 @@
-#ifndef SRC_ECONOMY_CURRENCY_H_
-#define SRC_ECONOMY_CURRENCY_H_
+#pragma once
 
-
-#endif  // SRC_ECONOMY_CURRENCY_H_
+class Ledger{
+    public:
+    int currency();
+    int score();
+    void earn(int amount);
+    bool spend(int amount);
+    private:
+    int currency_ = 0;
+    int score_ =0;
+};

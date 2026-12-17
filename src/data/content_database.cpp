@@ -830,27 +830,34 @@ ContentDatabase load_content_database(const std::string& dir) {
     load_table(dir + "/upgrades.json", "upgrades", db.upgrades,
                [&](const JsonNode& n) { return parse_upgrade(n, db); });
 
+    // Bosses refer to patterns, weapons, and palette entries, all loaded above.
+    // Stages refer to bosses, so this must load before the stages block.
+    for (const fs::path& file : json_files_in(dir, "bosses")) {
+        with_json_file(file.string(), [&](const JsonNode& n) {
+            add_unique(db.bosses, parse_boss(n, db), n.where());
+        });
+    }
+
     for (const fs::path& file : json_files_in(dir, "waves")) {
         with_json_file(file.string(), [&](const JsonNode& n) {
             add_unique(db.waves, parse_wave(n, db), n.where());
         });
     }
 
-    // Pools refer to waves, and stages refer to pools, so they load in that order.
+    // Pools refer to waves, and stages refer to pools and bosses, so they load in that order.
     for (const fs::path& file : json_files_in(dir, "wave_pools")) {
         with_json_file(file.string(), [&](const JsonNode& n) {
             add_unique(db.wave_pools, parse_wave_pool(n, db), n.where());
         });
     }
 
-    // Once bosses and cutscenes load, they must load before this block.
     for (const fs::path& file : json_files_in(dir, "stages")) {
         with_json_file(file.string(), [&](const JsonNode& n) {
             add_unique(db.stages, parse_stage(n, db), n.where());
         });
     }
     check_start_and_final(db.stages);
-     check_progression(db.stages);
+    check_progression(db.stages);
 
     return db;
 }

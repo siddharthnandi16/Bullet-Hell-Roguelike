@@ -26,7 +26,8 @@ Player::Player(const ShipDef& ship, int max_lives, BulletTracker& tracker)
       slow_mode(false),
       continue_used(false),
       diagonal_movement(false),
-      tracker_(tracker)   // keep this in declaration order to avoid a warning
+      tracker_(tracker)  
+       // keep this in declaration order to avoid a warning
 {
 }
 

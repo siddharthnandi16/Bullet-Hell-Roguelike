@@ -170,7 +170,8 @@ int main() {
                     draw_bullets(play->player_tracker, layout, db.palette);
                     draw_bullets(play->enemy_tracker, layout, db.palette);
                     if (play->stage && !play->stage->wave_ended()) {
-                        draw_enemies(play->stage->enemies(), layout);
+                        const EnemyPool& pool = play->boss ? play->boss_pool : play->stage->enemies();
+                        draw_enemies(pool, layout);
                     }
                     break;
                 case RunStep::StageSelect:

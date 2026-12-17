@@ -66,20 +66,23 @@ EnemyScriptRunner build_runner(const EnemyScriptText& text, const ContentDatabas
     std::vector<std::unique_ptr<ScriptStep>> steps;
     steps.reserve(text.commands().size() + 1);
 
-    bool has_timed_step = false;
+    bool any_timed = false;
     for (const auto& cmd : text.commands()) {
         steps.push_back(make_step(cmd, text.owner_index(), db));
-        has_timed_step = has_timed_step || steps.back()->takes_time();
+        any_timed = any_timed || steps.back()->takes_time();
     }
 
-    if (end == EndBehavior::Loop) {
-        // A loop with no timed step would repeat instantly and never move the enemy.
-        if (!has_timed_step) {
-            throw DataError("enemy " + std::to_string(text.owner_index()) +
-                            " loops but its script has no timed command");
-        }
-    } else {
-        steps.push_back(make_exit_step());
+    switch (end) {
+        case EndBehavior::Exit:
+            steps.push_back(make_exit_step());
+            break;
+        case EndBehavior::Loop:
+            if (!any_timed)
+                throw DataError("loop script needs a timed command");
+            break;
+        case EndBehavior::Hold:
+            // Nothing added. The runner stops at the last step.
+            break;
     }
 
     return EnemyScriptRunner(std::move(steps), end);
