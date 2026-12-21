@@ -290,7 +290,7 @@ PlayState::PlayState(const ContentDatabase& db_in, SelectMode mode_in)
       enemy_tracker(2048, kPlayW, kPlayH),
       // Placeholder: the ship is hardcoded until ship selection exists.
       player(db_in.ships.at("fighter_jet"), db_in.tuning.max_lives, player_tracker),
-      run(player, db_in) {
+      run(player, db_in, ledger) {
     player.add_weapon(db.ships.at(player.id()).starting_weapon, db);
     open_stage_select(*this);
 }

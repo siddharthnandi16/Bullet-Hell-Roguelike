@@ -10,6 +10,7 @@
 #include "render/stage_select_render.h"
 #include "render/titlescreen_render.h"
 #include "gameplay/play_state.h"
+#include "render/shop_render.h"
 
 #include <algorithm>
 #include <optional>

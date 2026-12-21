@@ -2,8 +2,8 @@
 
 class Ledger{
     public:
-    int currency();
-    int score();
+    int currency() const;
+    int score() const;
     void earn(int amount);
     bool spend(int amount);
     private:

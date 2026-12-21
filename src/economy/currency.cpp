@@ -1,11 +1,11 @@
 #include "currency.h"
 #include "gameplay/wave_runner.h"
 
-int Ledger::currency(){
+int Ledger::currency() const{
 return currency_;
 }
 
-int Ledger::score(){
+int Ledger::score() const{
     return score_;
 }
 
