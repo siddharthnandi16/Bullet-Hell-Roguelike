@@ -14,65 +14,22 @@ namespace {
 constexpr int kCellW = 10;
 constexpr int kCellH = 16;
 constexpr int kFontSize = 16;
-// Set to false once sprite textures are ready.
-constexpr bool kUseTextGlyphs = true;
 
-Color to_raylib(const Rgba& c) {
-    return Color{c.r, c.g, c.b, c.a};
-}
+// Loaded textures, keyed by path. Entries that failed to load have id == 0
+// and are kept so a bad path is not retried every frame.
+std::map<std::string, Texture2D> g_enemy_textures;
 
-std::uint32_t pack(const Rgba& c) {
-    return (static_cast<std::uint32_t>(c.r) << 24) |
-           (static_cast<std::uint32_t>(c.g) << 16) |
-           (static_cast<std::uint32_t>(c.b) << 8) |
-            static_cast<std::uint32_t>(c.a);
-}
-
-// Key: glyph rows plus packed color. The color is baked into the texture,
-// so two enemies with the same glyph and different colors need separate textures.
-using GlyphKey = std::pair<std::vector<std::string>, std::uint32_t>;
-
-std::map<GlyphKey, RenderTexture2D>& texture_cache() {
-    static std::map<GlyphKey, RenderTexture2D> cache;
-    return cache;
-}
-
-RenderTexture2D bake_glyph(const std::vector<std::string>& rows, Color color) {
-    const int cols = static_cast<int>(rows.front().size());
-    const int row_count = static_cast<int>(rows.size());
-
-    RenderTexture2D tex = LoadRenderTexture(cols * kCellW, row_count * kCellH);
-    SetTextureFilter(tex.texture, TEXTURE_FILTER_BILINEAR);
-
-    BeginTextureMode(tex);
-    ClearBackground(BLANK);
-    for (int r = 0; r < row_count; ++r) {
-        const std::string& line = rows[static_cast<std::size_t>(r)];
-        for (int c = 0; c < static_cast<int>(line.size()); ++c) {
-            const char ch = line[static_cast<std::size_t>(c)];
-            if (ch == ' ') {
-                continue;  // spaces stay transparent
-            }
-            const char text[2] = {ch, '\0'};
-            DrawText(text, c * kCellW, r * kCellH, kFontSize, color);
-        }
+// Returns the cached texture for a path, loading it on first use.
+// Returns nullptr if the file could not be loaded.
+const Texture2D* enemy_texture(const std::string& path) {
+    auto it = g_enemy_textures.find(path);
+    if (it == g_enemy_textures.end()) {
+        it = g_enemy_textures.emplace(path, LoadTexture(path.c_str())).first;
     }
-    EndTextureMode();
-
-    return tex;
+    return it->second.id != 0 ? &it->second : nullptr;
 }
-
-const RenderTexture2D& glyph_texture(const Enemy& e) {
-    auto& cache = texture_cache();
-    GlyphKey key{e.glyph(), pack(e.color())};
-    auto it = cache.find(key);
-    if (it == cache.end()) {
-        it = cache.emplace(std::move(key), bake_glyph(e.glyph(), to_raylib(e.color()))).first;
-    }
-    return it->second;
-}
-
-void draw_one_enemy(const Enemy& e, const Layout& layout) {
+//Fallback if no texture exists
+void draw_glyph_as_text(const Enemy& e, const Layout& layout) {
     const auto& rows = e.glyph();
     if (rows.empty() || rows.front().empty()) {
         return;
@@ -107,6 +64,35 @@ void draw_one_enemy(const Enemy& e, const Layout& layout) {
         }
     }
 }
+void draw_one_enemy(const Enemy& e, const Layout& layout) {
+    const Vector2 origin = ToScreen(layout, e.x(), e.y());
+
+    if (!e.texture_path().empty()) {
+        if (const Texture2D* tex = enemy_texture(e.texture_path())) {
+            const Rectangle src{
+                0.0f,
+                0.0f,
+                static_cast<float>(tex->width),
+                static_cast<float>(tex->height)};
+
+            const Rectangle dst{
+                origin.x,
+                origin.y,
+                static_cast<float>(e.width()) * layout.scale,
+                static_cast<float>(e.height()) * layout.scale};
+
+            DrawTexturePro(*tex, src, dst, Vector2{0.0f, 0.0f}, 0.0f, WHITE);
+            return;
+        }
+    }
+
+    // No texture path, or the file failed to load: draw the text glyph.
+    const auto& rows = e.glyph();
+    if (rows.empty() || rows.front().empty()) {
+        return;
+    }
+    draw_glyph_as_text(e, layout);
+}
 
 }  // namespace
 
@@ -126,8 +112,10 @@ void draw_enemies(const EnemyPool& enemies, const Layout& layout) {
 }
 
 void unload_enemy_textures() {
-    for (auto& [key, tex] : texture_cache()) {
-        UnloadRenderTexture(tex);
+    for (auto& [path, tex] : g_enemy_textures) {
+        if (tex.id != 0) {
+            UnloadTexture(tex);
+        }
     }
-    texture_cache().clear();
+    g_enemy_textures.clear();
 }
