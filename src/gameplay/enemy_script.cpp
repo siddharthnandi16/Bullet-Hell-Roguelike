@@ -25,6 +25,16 @@ std::string finish_command(const std::string& raw, std::size_t owner_index,
     }
     return cmd;
 }
+class SelfDestructStep final : public ScriptStep {
+public:
+    void apply(ActionContext& actx, const ConditionContext&) override {
+        actx.despawn_requested = true;
+    }
+    bool finished(const ActionContext&, const ConditionContext&) const override {
+        return true;
+    }
+    bool takes_time() const override { return false; }
+};
 
 }  // namespace
 
@@ -83,6 +93,10 @@ EnemyScriptRunner build_runner(const EnemyScriptText& text, const ContentDatabas
         case EndBehavior::Hold:
             // Nothing added. The runner stops at the last step.
             break;
+        case EndBehavior::SelfDestruct:
+        steps.push_back(std::make_unique<SelfDestructStep>());
+    break;
+        
     }
 
     return EnemyScriptRunner(std::move(steps), end);

@@ -138,6 +138,9 @@ Enemy Enemy::from_spawn(const SpawnDef& spawn, const ContentDatabase& db,
         end = EndBehavior::Exit;
     } else if (spawn.end_behavior == "loop") {
         end = EndBehavior::Loop;
+    }
+    else if (spawn.end_behavior == "self_destruct") {
+        end = EndBehavior::SelfDestruct;
     } else {
         throw DataError("spawn of enemy '" + def.id + "' has unknown end_behavior '" +
                         spawn.end_behavior + "'");

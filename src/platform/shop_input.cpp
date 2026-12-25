@@ -1,7 +1,8 @@
-#include "shop_input.h"
+#include "platform/shop_input.h"
 
 #include <string>
 
+#include "raylib.h"
 #include "run/run.h"    // Run: bought, currency, buy
 
 namespace {
@@ -19,7 +20,33 @@ void clamp_cursor(ShopScreenState& s, std::size_t count) {
     }
 }
 
+// Starts a purchase of the highlighted offer. Opens the confirm dialog if the
+// offer can be bought, otherwise shows the reason in the status line.
+void request_purchase(ShopScreenState& s, const Shop& shop, const Run& run) {
+    if (shop.items().empty()) {
+        s.status = "Nothing to buy";
+        return;
+    }
+    if (shop.can_buy(static_cast<int>(s.cursor), run)) {
+        s.status.clear();
+        s.dialog = ShopDialog::ConfirmBuy;
+    } else {
+        s.status = offer_block_reason(shop, run, s.cursor);
+    }
+}
+
 }  // namespace
+
+ShopKeys read_shop_keys() {
+    ShopKeys k;
+    k.up = IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W);
+    k.down = IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S);
+    k.left = IsKeyPressed(KEY_LEFT) || IsKeyPressed(KEY_A);
+    k.right = IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D);
+    k.enter = IsKeyPressed(KEY_ENTER);
+    k.escape = IsKeyPressed(KEY_ESCAPE);
+    return k;
+}
 
 void reset_shop_screen(ShopScreenState& s) {
     s = ShopScreenState{};
@@ -101,19 +128,15 @@ void shop_input(ShopScreenState& s, Shop& shop, Run& run, const ShopKeys& k) {
         }
     }
 
-    if (k.enter && s.focus == ShopFocus::Menu) {
-        if (s.menu_cursor == kMenuLeave) {
+    if (k.enter) {
+        if (s.focus == ShopFocus::Offers) {
+            // Enter on a highlighted offer goes straight to the purchase confirmation.
+            request_purchase(s, shop, run);
+        } else if (s.menu_cursor == kMenuLeave) {
             shop.leave();
-            return;
-        }
-
-        // Buy.
-        if (count == 0) {
-            s.status = "Nothing to buy";
-        } else if (shop.can_buy(static_cast<int>(s.cursor), run)) {
-            s.dialog = ShopDialog::ConfirmBuy;
         } else {
-            s.status = offer_block_reason(shop, run, s.cursor);
+            // Buy button, same as Enter on the offer.
+            request_purchase(s, shop, run);
         }
     }
 }

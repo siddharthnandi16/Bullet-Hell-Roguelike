@@ -5,7 +5,7 @@
   "body_enemy": "scout_drone",
   "start_x": 200,
   "start_y": 100,
-  "max_health": 50,
+  "max_health": 1,
   "clear_bonus": 500,
   "start_state": "plain_1",
   "states": [

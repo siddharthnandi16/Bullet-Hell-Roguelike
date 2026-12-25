@@ -3,6 +3,7 @@
 #include "render/layout.h"
 #include "gameplay/player.h"
 #include "economy/currency.h"
+#include "platform/shop_input.h"
 
 #include <cstdio>
 #include <stdexcept>
@@ -69,11 +70,12 @@ bool start_stage(PlayState& s, const std::string& id, Difficulty d) {
     s.plan.reset();
     s.post.reset();
     s.select.reset();
+    s.shop.reset();
+    reset_shop_screen(s.shop_screen);
     s.dialog = Dialog::None;
     s.player_tracker.clear();
     s.enemy_tracker.clear();
     s.patterns.clear();
-        s.patterns.clear();
     s.boss.reset();
     s.boss_pool = EnemyPool{};
     s.pending_capture_bonus = 0;
@@ -100,11 +102,19 @@ void open_stage_select(PlayState& s) {
                                   s.last_clear);
 }
 
+// Rolls a fresh set of offers and sets step to Shop.
+// Practice never reaches here, because its post-stage flow skips the shop.
+void open_shop(PlayState& s) {
+    s.step = RunStep::Shop;
+    s.shop.emplace(s.db.upgrades, s.run, s.db.tuning.shop_size, s.rng);
+    reset_shop_screen(s.shop_screen);
+}
+
 // Maps the post-stage flow's current step onto the screen step.
 void sync_step(PlayState& s) {
     switch (s.post->current()) {
         case PostStageStep::Results:     s.step = RunStep::Results; break;
-        case PostStageStep::Shop:        s.step = RunStep::Shop; break;
+        case PostStageStep::Shop:        open_shop(s); break;
         case PostStageStep::StageSelect: open_stage_select(s); break;
         case PostStageStep::Ending:      s.step = RunStep::Ending; break;
         case PostStageStep::Done:        s.step = RunStep::Over; break;
@@ -157,6 +167,7 @@ const BossDef& current_boss_def(const PlayState& s) {
     const StageVariant* variant = stage.variant(s.difficulty);
     return s.db.bosses.at(variant->boss_id);
 }
+
 // Pays the capture bonuses earned during this stage. Runs in every mode, because
 // the Practice score display needs it too.
 void pay_capture_bonus(Ledger& ledger, int& pending) {
@@ -216,8 +227,9 @@ void update_boss(PlayState& s, double dt) {
     }
 
     if (s.boss->finished()) {
-        //Pays all pending rewards
-         pay_boss_rewards(s); 
+        // Pays all pending rewards before the shop opens.
+        pay_boss_rewards(s);
+
         // Covers both defeat and a final-spell timeout, which ends the fight.
         s.boss.reset();
         s.boss_pool = EnemyPool{};
@@ -301,11 +313,11 @@ void confirm(PlayState& s) {
             stage_select_input(s, std::nullopt, /*enter=*/true, /*escape=*/false);
             break;
         case RunStep::Results:
-        case RunStep::Shop:
         case RunStep::Ending:
             s.post->advance();
             sync_step(s);
             break;
+        case RunStep::Shop:   // the shop reads its own keys; see update_shop
         case RunStep::Stage:
         case RunStep::Over:
             break;
@@ -329,12 +341,27 @@ void stage_select_input(PlayState& s, std::optional<CursorMove> move, bool enter
     if (enter) enter_selected_frame(s);
 }
 
+void update_shop(PlayState& s, const ShopKeys& keys) {
+    if (s.step != RunStep::Shop || !s.shop) return;
+
+    shop_input(s.shop_screen, *s.shop, s.run, keys);
+
+    // The shop is finished once the player leaves, or after the Bought dialog closes.
+    if (s.shop->finished()) {
+        s.shop.reset();
+        reset_shop_screen(s.shop_screen);
+        s.post->advance();
+        sync_step(s);
+    }
+}
+
 void update_stage(PlayState& s, const PlayerInput& input, double dt) {
     // Player: speed, movement, and firing.
     s.player.compute_current_speed(input.moving_diagonally, input.slow_mode);
     s.player.move(input.dx, input.dy, dt, 0.0, kPlayW, 0.0, kPlayH);
     s.player.update_shooting(input.fire_held);
-     if (s.boss) {
+
+    if (s.boss) {
         update_boss(s, dt);
         return;
     }
@@ -343,7 +370,6 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
         advance_after_wave(s);
         return;
     }
-   
 
     ConditionContext world;
     world.player_x = static_cast<float>(s.player.x());
@@ -385,5 +411,3 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
 
     resolve_enemy_hits(s.enemy_tracker, s.player);
 }
-
-

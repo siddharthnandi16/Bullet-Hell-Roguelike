@@ -11,7 +11,7 @@
 // What happens when the last command finishes.
 //   Exit: the exit step (added by build_runner) moves the enemy off screen, then it despawns.
 //   Loop: the script restarts from its first command and never despawns on its own.
-enum class EndBehavior { Exit, Loop, Hold };
+enum class EndBehavior { Exit, Loop, Hold, SelfDestruct };
 
 // Holds one enemy's script text: comma-separated commands such as
 // "move(left, 1), shoot(blaster)". owner_index identifies the enemy that runs it.
@@ -74,6 +74,9 @@ public:
             // Stay on the last step. Its apply() keeps running each frame,
             // and finished() stays false.
             break;
+        case EndBehavior::SelfDestruct:
+    index_ = steps_.size();   // finished() becomes true; Enemy::tick then despawns it
+    break;
     }
 }
 

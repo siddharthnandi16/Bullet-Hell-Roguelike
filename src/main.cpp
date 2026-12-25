@@ -11,6 +11,7 @@
 #include "render/titlescreen_render.h"
 #include "gameplay/play_state.h"
 #include "render/shop_render.h"
+#include "render/draw_results.h"
 
 #include <algorithm>
 #include <optional>
@@ -145,7 +146,13 @@ int main() {
                                        IsKeyPressed(KEY_ESCAPE));
                     break;
                 case RunStep::Results:
+                 if (IsKeyPressed(KEY_ENTER)) {
+                        confirm(*play);
+                    }
+                    break;
                 case RunStep::Shop:
+                update_shop(*play, read_shop_keys());
+                break;
                 case RunStep::Ending:
                     if (IsKeyPressed(KEY_ENTER)) {
                         confirm(*play);
@@ -184,10 +191,13 @@ int main() {
                     DrawStageDialog(layout, play->dialog);
                     break;
                 case RunStep::Results:
-                    DrawPlaceholderScreen(winW, winH, "RESULTS", "Press Enter to continue");
+                 results_render::draw_results(play->run.ledger(), play->player,
+                                                     play->player.get_lives_lost_total(), winW, winH);
                     break;
                 case RunStep::Shop:
-                    DrawPlaceholderScreen(winW, winH, "SHOP", "Press Enter to leave");
+                    if (play->shop) {
+        draw_shop(*play->shop, play->run, play->shop_screen, layout, db.palette);
+    }
                     break;
                 case RunStep::Ending:
                     DrawPlaceholderScreen(winW, winH, EndingHeading(*play),

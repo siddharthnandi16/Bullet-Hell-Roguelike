@@ -2,9 +2,9 @@
   "enemies": [
     {
       "id": "scout_drone",
-      "width": 20,
-      "height": 20,
-      "max_health": 8,
+      "width": 30,
+      "height": 30,
+      "max_health": 1,
       "weapons": ["basic_blaster"],
       "glyph": ["#"],
       "color": "enemy",
@@ -14,17 +14,56 @@
       "tags": []
     },
     {
-      "id": "gunship",
-      "width": 4,
-      "height": 2,
-      "max_health": 30,
+      "id": "attack_drone",
+      "width": 30,
+      "height": 30,
+      "max_health": 3,
       "weapons": ["basic_blaster"],
-      "glyph": ["/##\\", "|__|"],
+      "glyph": ["#"],
       "color": "enemy",
-      "contact_damage": 2,
+      "contact_damage": 1,
       "bomb_immune": false,
       "required_to_clear": true,
-      "tags": ["invuln"]
+      "tags": []
+    },
+    {
+      "id": "shotgun_drone",
+      "width": 30,
+      "height": 30,
+      "max_health": 4,
+      "weapons": ["basic_blaster"],
+      "glyph": ["<#>"],
+      "color": "enemy",
+      "contact_damage": 1,
+      "bomb_immune": false,
+      "required_to_clear": true,
+      "tags": []
+    },
+    {
+      "id": "ring_drone",
+      "width": 40,
+      "height": 40,
+      "max_health": 4,
+      "weapons": ["basic_blaster"],
+      "glyph": ["<O>"],
+      "color": "enemy",
+      "contact_damage": 1,
+      "bomb_immune": false,
+      "required_to_clear": true,
+      "tags": []
+    },
+    {
+      "id": "bomb_drone",
+      "width": 20,
+      "height": 20,
+      "max_health": 1,
+      "weapons": ["basic_blaster"],
+      "glyph": ["<O>"],
+      "color": "enemy",
+      "contact_damage": 1,
+      "bomb_immune": false,
+      "required_to_clear": true,
+      "tags": []
     }
   ]
 }

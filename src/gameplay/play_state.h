@@ -1,17 +1,19 @@
 #pragma once
 #include "content/stage_def.h"
 #include "data/content_database.h"
+#include "economy/currency.h"
 #include "gameplay/bullets.h"
+#include "gameplay/boss.h"
 #include "gameplay/pattern_runtime.h"
 #include "gameplay/player.h"
+#include "platform/shop_input.h"   // ShopScreenState, ShopKeys
 #include "run/post_stage.h"
 #include "run/run.h"
+#include "run/shop.h"
 #include "run/stage_plan.h"
 #include "run/stage_runner.h"
 #include "run/stage_select.h"
 #include "util/rng.h"
-#include "gameplay/boss.h"
-#include "economy/currency.h"
 #include <memory>
 #include <optional>
 #include <string>
@@ -25,15 +27,18 @@ struct PlayerInput {
     bool fire_held = false;
 };
 
-// Where the run is. Only Stage runs gameplay. The others are placeholder screens.
+// Where the run is. Stage runs gameplay, Shop runs the shop screen.
+// The others are placeholder screens.
 enum class RunStep { StageSelect, Stage, Results, Shop, Ending, Over };
 
 // The confirmation open on the stage select screen. None means the grid takes input.
 enum class Dialog { None, ConfirmReplay, ConfirmExit };
 
 // One playthrough, from the first stage to the ending. Created when a run or a practice session starts.
-// Member order matters: the constructor initializes db, mode, player_tracker, enemy_tracker,
-// player, and run in this order. Everything else uses its default initializer.
+//
+// Member order matters. The constructor initializes db, mode, player_tracker, enemy_tracker,
+// player, and run in this order. ledger must be declared before run, because run keeps a
+// reference to it. Everything else uses its default initializer.
 struct PlayState {
     // Run: a real playthrough, with progression and lives.
     // Practice: every stage is open at both difficulties, and nothing is recorded to progression.
@@ -44,12 +49,14 @@ struct PlayState {
     BulletTracker player_tracker;
     BulletTracker enemy_tracker;
     PatternRuntime patterns{100};   // placeholder cap; move to tuning.json later
-EnemyPool boss_pool;                 // the boss body lives here, not in the wave pool
-std::unique_ptr<BossFsm> boss;       // engaged while a boss fight is running
-int pending_capture_bonus = 0;       // summed from captured spells, not yet paid out
     Player player;
+    Ledger ledger;                  // must come before run
     Run run;
     Rng rng = Rng::from_device();
+
+    EnemyPool boss_pool;            // the boss body lives here, not in the wave pool
+    std::unique_ptr<BossFsm> boss;  // engaged while a boss fight is running
+    int pending_capture_bonus = 0;  // summed from captured spells, not yet paid out
 
     RunStep step = RunStep::StageSelect;
 
@@ -69,12 +76,16 @@ int pending_capture_bonus = 0;       // summed from captured spells, not yet pai
 
     // Set when the final stage is cleared. Used by the ending screen.
     std::optional<Ending> ending;
-    Ledger ledger;
-  
+
+    // The shop visit. Engaged only while step == Shop.
+    // Draw it with draw_shop(*s.shop, s.run, s.shop_screen, layout, palette).
+    std::optional<Shop> shop;
+    ShopScreenState shop_screen;
 };
 
-// Advances the screen the player is on. Enter does this on the placeholder screens.
-// On the stage select screen it is the same as stage_select_input with enter pressed.
+// Advances the screen the player is on. Enter does this on the placeholder screens
+// (Results and Ending). On the stage select screen it is the same as
+// stage_select_input with enter pressed. The shop is not advanced here; see update_shop.
 void confirm(PlayState& s);
 
 // Runs one frame of gameplay. Called from main only while step == Stage.
@@ -88,3 +99,7 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt);
 // While a dialog is open, Enter means yes and Escape means no, and the grid ignores moves.
 void stage_select_input(PlayState& s, std::optional<CursorMove> move, bool enter, bool escape);
 
+// Runs one frame of the shop. Called from main only while step == Shop, with
+// keys from read_shop_keys(). When the shop finishes, the post-stage flow advances
+// to the next screen.
+void update_shop(PlayState& s, const ShopKeys& keys);

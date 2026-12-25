@@ -39,6 +39,7 @@ public:
 
     Progression& progression() { return progression_; }
     const Progression& progression() const { return progression_; }
+    const Ledger& ledger() const { return ledger_; }
 
 private:
     Player& player_;

@@ -1,0 +1,28 @@
+The Mirror Mind (Doppelgänger-analogue, final boss)
+Blurb: A mind-reading shapeshifter that can mimic the abilities of other alien species. It copies the attacks of other bosses which the player has already got.
+
+List of spell cards
+1. From Arachne (Space Spider):
+
+Web snare: Expanding web rings that zone the player, a tracking laser that forces them to keep moving, and regular spit shots that fire in a straight line.
+
+2. From Patroclus (Army Ant):
+
+Combined arms attack: A rifle line fired straight forward, a shotgun cone that tightens after each shot, and shrapnel bombs that explode into bullets.
+
+3. From the Dragon King (Astral Dragons):
+
+Elemental storm: A fire spread of mixed bullet types, ion rain that drifts toward the player, and icicles falling from the top while frost breath slows their movement.
+
+4. From the Siren Queen (Sirens):
+
+Chorus sweep: Singer rings that change speed partway out, lure orbs that burst into circles, and a refrain line whose bullets change type mid-air.
+
+5. From the Stymphalian Swarm:
+
+Feather flock: A shard volley aimed at the player, a shield sweep in a fixed arc, and a hive ring that releases when a drone is destroyed.
+
+Phases
+
+Mimic: Copies one commander's attack at a time. The player learns each copy's style.
+Chorus: Two or three copies fire together, each with a different improved pattern. 

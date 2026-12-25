@@ -29,7 +29,7 @@ struct ShopScreenState {
 };
 
 // One frame of key state. Each field is true only on the frame the key
-// was pressed (IsKeyPressed), so holding a key does not repeat.
+// was pressed, so holding a key does not repeat.
 struct ShopKeys {
     bool up = false;
     bool down = false;
@@ -38,6 +38,11 @@ struct ShopKeys {
     bool enter = false;
     bool escape = false;
 };
+
+// Reads the keyboard for this frame (arrows and WASD, Enter, Escape).
+// Uses raylib, so it belongs in platform/. Call it once per frame and
+// pass the result to shop_input.
+ShopKeys read_shop_keys();
 
 // Clears the screen state for a new visit.
 void reset_shop_screen(ShopScreenState& s);
