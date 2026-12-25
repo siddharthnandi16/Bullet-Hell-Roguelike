@@ -77,6 +77,9 @@ public:
     int height() const { return def_->height; }
     int health() const { return health_; }
     int max_health() const { return def_->max_health; }
+    void snapshot_position() { prev_x_ = x_; prev_y_ = y_; }   // call before the frame moves the enemy
+    double prev_x() const { return prev_x_; }
+    double prev_y() const { return prev_y_; }
 
     const std::vector<std::string>& glyph() const { return glyph_; }
     void set_glyph(std::vector<std::string> glyph) { glyph_ = std::move(glyph); }
@@ -93,9 +96,6 @@ private:
         const WeaponDef* def;
         const WeaponLevel* level;
     };
-
-    
-
     const EnemyDef* def_;
     const Rgba* color_;
     std::vector<WeaponSlot> weapons_;
@@ -103,6 +103,8 @@ private:
     ActionContext actx_;
     float x_;
     float y_;
+    double prev_x_ = 0.0;
+    double prev_y_ = 0.0;
     int health_;
     bool despawn_ = false;
     EnemyHandle self_;

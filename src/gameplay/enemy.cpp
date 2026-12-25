@@ -154,6 +154,11 @@ Enemy Enemy::from_spawn(const SpawnDef& spawn, const ContentDatabase& db,
 void Enemy::tick(const ConditionContext& world,
                  std::vector<WeaponShot>& out_shots,
                  std::vector<PatternStart>& out_patterns) {
+    // Recorded before anything can move the enemy, so the swept collision test
+    // covers exactly this frame's motion. Done before the early return so a
+    // stale previous position can never be used.
+    snapshot_position();
+
     if (!alive() || despawn_) {
         return;
     }

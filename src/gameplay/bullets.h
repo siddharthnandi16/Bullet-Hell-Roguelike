@@ -23,6 +23,12 @@ struct BulletHit {
     double damage;        // damage carried by the bullet that hit
 };
 
+// A target circle that moved from (x0, y0) to (x1, y1) during the frame.
+struct SweptCircle {
+    double x0, y0;
+    double x1, y1;
+    double r;
+};
 class BulletTracker {
 public:
     // play_w and play_h are the playfield size in logic units.
@@ -37,6 +43,10 @@ public:
     std::vector<BulletHit> collide(const std::vector<Circle>& targets);
     // Removes every bullet. failed_spawns() is kept, so the count covers the whole run.
     void clear() { bullets_.clear(); }
+    // Like collide(), but tests each bullet's path and each target's path over the frame.
+// dt is the same frame time passed to update(). Bullets must already be updated.
+std::vector<BulletHit> collide_swept(const std::vector<SweptCircle>& targets,
+                                     double dt, double forgiveness);
 private:
     void remove_at(std::size_t i);   // swap-with-last removal
     bool off_screen(const RectBullet& b) const;
