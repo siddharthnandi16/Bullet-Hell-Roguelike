@@ -2,7 +2,7 @@
 
 ## Overview
 
-`main.cpp` runs the window and the main loop. It has two top-level screens: the title screen, and a run. A run is one `PlayState`, created when START GAME is pressed and destroyed when the run returns to the title.
+`main.cpp` runs the window and the main loop. It has two top-level screens: the title screen, and a run. A run is one `PlayState`, created when a title button is pressed and destroyed when the run returns to the title. A `PlayState` is either a **Run** (START GAME, a real playthrough with progression) or a **Practice** session (PRACTICE MODE, any stage at either difficulty with nothing recorded).
 
 Inside a run, the current `RunStep` decides what is on screen and what input does:
 
@@ -19,7 +19,8 @@ Gameplay logic lives in `gameplay/play_state.cpp`. `main.cpp` reads the keyboard
 
 | File | Role |
 |---|---|
-| `main.cpp` | Window, title screen, input routing, drawing, main loop, stage select dialogs |
+| `main.cpp` | Window, title screen input routing, run input routing, drawing, main loop, stage select dialogs |
+| `render/titlescreen_render.h/.cpp` | `TitleButton`, `TitleButtonRect`, `TitleButtonAt`, `DrawTitle`. The title screen's layout, hit-testing, and drawing. No game logic |
 | `gameplay/play_state.h/.cpp` | `PlayState`, `RunStep`, `Dialog`, `PlayerInput`, `update_stage`, `stage_select_input`, `confirm` |
 | `run/stage_select.h/.cpp` | Stage select logic: frames, status, cursor, line colour. No raylib |
 | `platform/input.h` | `read_direction()`, which returns a `Direction` for movement |
@@ -39,6 +40,7 @@ Render headers must include the gameplay headers for any type they name. For exa
 - The initial window is 858 × 721 and resizable.
 - Each bullet tracker holds up to 2048 bullets (`BulletTracker(2048, kPlayW, kPlayH)`).
 - The pattern runtime holds up to 100 active patterns. This is a placeholder and will move to `tuning.json`.
+- Title buttons are 240 × 56 screen pixels, 16 pixels apart. The first button's top edge is at 55% of the window height.
 
 ## Layout
 
@@ -54,20 +56,32 @@ Render headers must include the gameplay headers for any type they name. For exa
 
 ## Input
 
-Keys, by step:
+Keys, by screen:
 
-| Key | Stage | Stage select | Other steps |
-|---|---|---|---|
-| Arrow keys or WASD | Move | Move the cursor | |
-| Space | Fire (held) | | |
-| Enter | | Start the cursor's stage. Yes in a dialog | Continue to the next screen |
-| Escape | | Ask whether to leave the run. No in a dialog | |
+| Key | Title | Stage | Stage select | Other steps |
+|---|---|---|---|---|
+| Up, Down | Move the title cursor | | | |
+| Arrow keys or WASD | | Move | Move the cursor | |
+| Space | | Fire (held) | | |
+| Enter | Press the highlighted button | | Start the cursor's stage. Yes in a dialog | Continue to the next screen |
+| Escape | Quit the game | | Ask whether to leave the run. No in a dialog | |
 
-Escape on the title screen quits the game.
+Mouse: hovering a title button moves the cursor onto it. A left click presses it.
 
 ### Keys handled by raylib
 
 raylib closes the window on Escape by default. `main` calls `SetExitKey(KEY_NULL)` at startup, so Escape reaches the stage select dialogs. The title screen checks for Escape itself and breaks out of the main loop, so Escape still quits from the title.
+
+### Title input
+
+On the `Screen::Title` screen, `main` keeps `title_selected` (a `TitleButton`). Each frame:
+
+1. Escape breaks out of the main loop.
+2. Up and Down move `title_selected`, wrapping at the ends, using `MoveTitleSelection`.
+3. If the mouse is over a button, `title_selected` becomes that button.
+4. Enter, or a left click on a button, activates `title_selected`. START GAME creates `PlayState(db)` in Run mode. PRACTICE MODE creates `PlayState(db, SelectMode::Practice)`. Both switch to the run screen.
+
+`title_selected` is kept between visits to the title, so the cursor stays where it was left.
 
 ### Gameplay input
 
@@ -101,16 +115,17 @@ stage_select_input(*play,
 
 ### PlayState
 
-Defined in `gameplay/play_state.h`. Owns everything one run needs.
+Defined in `gameplay/play_state.h`. Owns everything one run or practice session needs.
 
 | Member | Type | Notes |
 |---|---|---|
 | `db` | `const ContentDatabase&` | Must outlive the state |
+| `mode` | `const SelectMode` | `Run` or `Practice`. Set by the constructor and never changed |
 | `player_tracker` | `BulletTracker` | Player bullets |
 | `enemy_tracker` | `BulletTracker` | Enemy bullets |
 | `patterns` | `PatternRuntime` | Active enemy patterns |
-| `player` | `Player` | Fires into `player_tracker`. Ship is hardcoded to `"fighter_jet"` |
-| `run` | `Run` | Progression, bought upgrades, and the clear hookup |
+| `player` | `Player` | Fires into `player_tracker`. Ship is hardcoded to `"fighter_jet"`. Always fresh |
+| `run` | `Run` | Progression, bought upgrades, and the clear hookup. Not called in Practice |
 | `rng` | `Rng` | The run's random numbers |
 | `step` | `RunStep` | Which screen the run is on |
 | `stage_id`, `difficulty` | | The current stage visit |
@@ -119,12 +134,12 @@ Defined in `gameplay/play_state.h`. Owns everything one run needs.
 | `post` | `std::optional<PostStageFlow>` | Engaged between a stage's end and the next stage |
 | `select` | `std::optional<StageSelectState>` | Engaged while on the stage select screen |
 | `dialog` | `Dialog` | `None`, `ConfirmReplay`, or `ConfirmExit` |
-| `last_clear` | `std::optional<LastClear>` | The stage just cleared. Starts the line on stage select |
+| `last_clear` | `std::optional<LastClear>` | The stage just cleared. Starts the line on stage select. Never set in Practice |
 | `ending` | `std::optional<Ending>` | Set when the final stage is cleared |
 
-Members are declared in construction order. The constructor initializes `db`, `player_tracker`, `enemy_tracker`, `player`, and `run` in that order. The rest use their default initializers.
+Members are declared in construction order. The constructor initializes `db`, `mode`, `player_tracker`, `enemy_tracker`, `player`, and `run` in that order. The rest use their default initializers.
 
-The constructor adds the ship's starting weapon, then opens the stage select screen. A new run therefore starts on stage select.
+The constructor signature is `PlayState(const ContentDatabase& db, SelectMode mode = SelectMode::Run)`. It adds the ship's starting weapon, then opens the stage select screen. A new run or practice session therefore starts on stage select.
 
 ### RunStep
 
@@ -139,10 +154,11 @@ The constructor adds the ship's starting weapon, then opens the stage select scr
 
 ### Stage select flow
 
-- `open_stage_select` builds the screen with `build_stage_select`, using the run's progression, the current lives, and `last_clear`. It sets the step to `StageSelect`. It is called from the constructor, and from `sync_step` when the post-stage flow reaches `StageSelect`.
+- `open_stage_select` builds the screen with `build_stage_select`, passing `mode`, the run's progression, the current lives, and `last_clear`. It sets the step to `StageSelect`. It is called from the constructor, and from `sync_step` when the post-stage flow reaches `StageSelect`.
+- In Practice, `build_stage_select` marks every frame as enterable and ignores progression. `last_clear` is always empty, so no line is drawn.
 - `stage_select_input` handles one frame. With a dialog open, Enter means yes and Escape means no, and moves are ignored. With no dialog, Escape opens `ConfirmExit`, a move moves the cursor, and Enter calls `enter_selected_frame`.
-- `enter_selected_frame` does nothing for a frame that is not enterable. For a replay it opens `ConfirmReplay`. Otherwise it starts the stage.
-- `answer_dialog` clears the dialog. `ConfirmExit` with yes sets the step to `Over`. `ConfirmReplay` with yes starts the stage under the cursor.
+- `enter_selected_frame` does nothing for a frame that is not enterable. For a replay it opens `ConfirmReplay`. Otherwise it starts the stage. In Practice no frame is a replay, so Enter starts the stage directly.
+- `answer_dialog` clears the dialog. `ConfirmExit` with yes sets the step to `Over`, which returns to the title in both modes. `ConfirmReplay` with yes starts the stage under the cursor.
 - `start_stage` clears `select` and `dialog`. Callers copy the frame's id and difficulty before calling it, since clearing `select` would otherwise destroy the frame they are reading.
 
 ### Stage start
@@ -150,7 +166,7 @@ The constructor adds the ship's starting weapon, then opens the stage select scr
 `start_stage(s, id, d)`:
 
 1. Looks up the stage and variant. Returns if the variant is missing.
-2. Calls `run.begin_stage(id)`. Returns if the run refuses. A replay takes its life here.
+2. In Run mode only, calls `run.begin_stage(id)`. Returns if the run refuses. A replay takes its life here. Practice skips this step, so it takes no life and is never refused by progression.
 3. Clears the previous visit's state: the stage, plan, post-stage flow, select state, dialog, both bullet trackers, and the pattern runtime.
 4. Builds the plan and the stage runner.
 5. Sets `step = Stage` and calls `stage->next()` to start the first wave.
@@ -172,19 +188,20 @@ The constructor adds the ship's starting weapon, then opens the stage select scr
 
 `advance_after_wave` starts the next event. A boss event calls `on_boss_defeated` at once, since there is no boss fight yet. When the stage completes, `finish_stage` runs:
 
-1. For the final stage, reads `last_cleared_difficulty()` before the clear. The ending depends on it.
-2. Calls `run.on_stage_cleared(stage, difficulty)`.
-3. Sets `last_clear` to the stage and difficulty just played.
-4. For the final stage, sets `ending`. `one_credit` is always true until continues exist.
-5. Resets the stage and plan, creates the post-stage flow, and calls `sync_step`.
+1. In Run mode, for the final stage, reads `last_cleared_difficulty()` before the clear. The ending depends on it.
+2. In Run mode, calls `run.on_stage_cleared(stage, difficulty)` and sets `last_clear` to the stage and difficulty just played. Practice does neither, so nothing is recorded and no line is drawn.
+3. For the final stage, sets `ending`. In Run mode it comes from `select_ending`, with `one_credit` always true until continues exist. In Practice it is always `Ending::Bad`, because a practice session cannot be a 1CC.
+4. Resets the stage and plan, creates the post-stage flow with `practice` set to the mode, and calls `sync_step`.
 
-`sync_step` maps the post-stage step onto `RunStep`. `StageSelect` calls `open_stage_select`, so the screen rebuilds with the new line.
+The post-stage flow in Practice skips the shop. A non-final stage goes Results, then stage select. The final stage goes Results, then Ending, then stage select.
+
+`sync_step` maps the post-stage step onto `RunStep`. `StageSelect` calls `open_stage_select`, so the screen rebuilds with the new line in Run mode.
 
 ## Drawing
 
 `main.cpp` draws each frame between `BeginDrawing` and `EndDrawing`, after the logic for that frame:
 
-- **Title:** `DrawTitle` draws the title text and the START GAME button, centred on the window.
+- **Title:** `DrawTitle(winW, winH, title_selected)` draws the title text and both buttons, with the selected button highlighted.
 - **Stage:** `DrawPlayfieldFrame`, `DrawHudFrame`, `draw_player`, `draw_bullets` for the player's bullets, `draw_bullets` for the enemy bullets, then `draw_enemies` if a wave is running.
 - **StageSelect:** `DrawHudFrame`, then `draw_stage_select` if `select` is engaged, then the playfield border, then `DrawStageDialog` if a dialog is open.
 - **Results, Shop, Ending:** `DrawPlaceholderScreen` with a heading and a hint.
@@ -195,24 +212,28 @@ Drawing reads state and never changes it.
 
 ## Title Screen
 
-- `StartButtonRect(winW, winH)` returns the button rectangle in screen space.
-- Enter or a left click on the button creates the run with `play.emplace(db)` and switches to the `Run` screen.
+Implemented in `render/titlescreen_render.h/.cpp`, with input handled in `main.cpp`.
+
+- `TitleButton` is `Start` (START GAME) or `Practice` (PRACTICE MODE), in stacking order. `kTitleButtonCount` is 2.
+- `TitleButtonRect(winW, winH, button)` returns the button rectangle. Buttons are centred horizontally and stacked from 55% of the window height.
+- `TitleButtonAt(winW, winH, point)` returns the button under a point, or nothing. `main` uses it for hover and click.
+- `DrawTitle(winW, winH, selected)` draws the title text, then both buttons. The selected button has the lighter fill. It clears the background itself.
+- Up and Down move the cursor. Hover moves the cursor. Enter or a click activates it.
 - Escape quits the game.
-- The Practice button is planned. It is not built.
 
 ## Main Loop
 
-1. Read the frame time, capped at 0.05 seconds, the window size, the layout, and the button rectangle.
-2. On the title screen, handle Escape, then start a run on Enter or a click.
+1. Read the frame time, capped at 0.05 seconds, the window size, and the layout.
+2. On the title screen, handle Escape, cursor movement, hover, and activation (see Title input).
 3. On the run screen, switch on `play->step`:
    - `Stage`: read the keyboard into `PlayerInput` and call `update_stage`.
    - `StageSelect`: call `stage_select_input`.
    - `Results`, `Shop`, `Ending`: Enter calls `confirm`.
    - `Over`: destroy the run and return to the title.
-4. Begin drawing. Draw the screen for the current step.
+4. Begin drawing. Draw the title or the screen for the current step.
 5. End drawing.
 
-On exit, `main` calls `unload_enemy_textures` and `CloseWindow`.
+On exit, `main` calls `unload_enemy_textures`, `unload_stage_select_textures`, and `CloseWindow`.
 
 ## Known Limitations
 
@@ -220,7 +241,7 @@ On exit, `main` calls `unload_enemy_textures` and `CloseWindow`.
 - **Lives at zero do not end the run.** The player keeps playing at zero lives. Continues are not built, so the continue lock is always off.
 - **Bosses are placeholders.** The boss counts as defeated when the waves run out.
 - **Cutscenes are not played.** Cutscene ids are returned and ignored.
-- **Practice is not built.** There is no title button and no path to it.
+- **Practice has no persistent state.** Nothing from a Practice session is saved, and it is not shown anywhere after it ends.
 - **Dialogs are drawn in `main.cpp`.** They are not in the stage select renderer. Moving them there is an option if the renderer should own all of the screen.
 - **Stage pictures load on first draw.** `draw_stage_select` loads each picture from `Data/textures/` the first time it is shown. The path is fixed to `Data/`, the same folder `main` loads content from.
 - **Escape does nothing during a stage.** It only quits from the title, or opens a dialog on the stage select screen.
@@ -236,3 +257,6 @@ On exit, `main` calls `unload_enemy_textures` and `CloseWindow`.
 - `PlayState` gained `select`, `dialog`, and `last_clear`. `finish_stage` sets `last_clear`.
 - `choose_next_stage` was removed.
 - The player's bullets and the enemy bullets are drawn in separate calls.
+- The title screen has two buttons, START GAME and PRACTICE MODE. Its layout, hit-testing, and drawing moved to `render/titlescreen_render.h/.cpp`. Up and Down move the cursor, and hover follows the mouse.
+- `PlayState` gained `mode` (`SelectMode`). Practice skips `begin_stage` and `on_stage_cleared`, does not set `last_clear`, always gives the bad ending, and creates its post-stage flow with `practice` set.
+- `StartButtonRect` and the title drawing in `main.cpp` were replaced by the title render module.

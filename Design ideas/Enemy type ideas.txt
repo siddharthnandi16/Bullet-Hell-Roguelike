@@ -39,9 +39,55 @@ Enemy types: Terror, Ink-squid
 Terror: Attacks from below and spawns bubble-like bullets that move randomly
 6. Type: Vampire
 Stage: 6 (final)
-Blurb: A bloodsucking monster of the night. Tricked all other monsters in fighting for it
+Blurb: A bloodsucking monster of the night. Tricked all other monsters into fighting for it
 Stage consists of a short rush of other enemy types followed by the final boss.
 Attacks: Blood Rain, Bat Swarm, Nightfall, Vampire Fang
+6. Type: Stymphalian Swarm
+Stage: 1
+Blurb: Bio-drones shaped like birds that fire sharp bronze feathers at the player
+Shard volley: Flies in a zigzag across the screen and fires an aimed burst of feather shards every few seconds. The shards stay sharp and fast, so the drone closes in quickly.
+Shield roost: Hovers at the top of the screen, deploying a wide, slow sweep of bullets in a fixed arc. Its emitter fans out like a radar dish, so the player can learn the rhythm.
+Hive relay: A larger drone that releases a ring of smaller drones when destroyed. It acts as the flock's command node, so clearing it quickly scatters the rest.
+7. Elemental Conclave
+Stage: 4
+Blurb: A group of alien mystics that harness the power of the four classical elements to cast powerful spells. They are led by generals called Archons who
+combine the elements to create special attacks.
+Four classical elements: Earth, Water, Fire and Air
+
+Earth: Core Bastion
+A heavy, slow-moving unit that anchors itself to the screen edge.
+
+Mass drop: Slow, heavy bullets that fall in a grid.
+Seismic wave: A low horizontal line that sweeps across the screen.
+
+Water: Tide Weaver
+A flowing unit that moves in curves.
+
+Cascade: Bullets fall in a curved stream aimed toward the player.
+Undertow pool: Bullets gather in one area, then spill outward in a wide arc.
+
+Fire: Plasma Ignitor
+An aggressive unit with fast, aimed attacks.
+
+Flare burst: A short, fast spray aimed at the player.
+Ember shot: Fast single shots that arc slightly as they fall.
+
+Air: Gale Sentinel
+A fast, evasive unit that moves in erratic loops.
+
+Vortex ring: Bullets spiral outward in a ring, then curve toward the player.
+Gust line: A fast horizontal line of bullets that crosses the screen at speed.
+
+Boss: High Archon (Conclave Leader)
+Blurb: The conclave's leader fuses the four elements into spell cards. Each spell card combines two or more elements into a new attack that none of the individual units can fire.
+
+Spell cards:
+
+Mercury Poison (Earth and Water): The boss drops a grid of heavy mass drops, and ring waves follow them down, each ring firing outward on a set interval. The falling grid and the rings arrive together in waves, so the player has to dodge both at once.
+Plasma Tempest (Fire and Air): Flare bursts are carried into a vortex ring, so the fast fire spray spirals outward and curves toward the player.
+Ashen Tide (Earth and Fire): Seismic waves leave ember shots raining down across the screen, and the player must dodge both at once.
+Gale Current (Air and Water): Cascades are pushed sideways by gust lines, so the falling stream sweeps across the playfield.
+Four-Fold Crown (All four): A seismic wave, cascade, flare burst, and vortex ring fire together in a sequence, forcing the player to track every element at once.
 
 
 

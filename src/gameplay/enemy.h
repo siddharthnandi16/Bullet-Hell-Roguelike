@@ -84,6 +84,9 @@ public:
     // File path to the enemy's texture. Empty means no texture; draw the glyph instead.
     const std::string& texture_path() const { return texture_path_; }
 
+    void set_position(float x, float y);
+    void set_health(int health);
+    WeaponShot shot_for(const std::string& weapon_name, float aim_deg) const;
 private:
     struct WeaponSlot {
         std::string name;
@@ -91,7 +94,7 @@ private:
         const WeaponLevel* level;
     };
 
-    WeaponShot shot_for(const std::string& weapon_name, float aim_deg) const;
+    
 
     const EnemyDef* def_;
     const Rgba* color_;

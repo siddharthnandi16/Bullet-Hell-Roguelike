@@ -42,9 +42,11 @@ void take_hit() {
         if (current_lives > 0) {
             --current_lives;
         }
+        lives_lost_total++;
     }
     float hitbox_radius() const { return hitbox_radius_; };
     bool is_dead() const { return current_lives <= 0; };
+    int get_lives_lost_total() const;
     private:
     void fire(const WeaponDef& weapon, const BulletTypeDef& bullet, int level);
 double x_pos;

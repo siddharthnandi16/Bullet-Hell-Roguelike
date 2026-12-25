@@ -19,11 +19,11 @@ Coordinates and sizes are in logic units. The playfield and shop screen are 384 
 | Stage progression (unlocks, clears, replay cost) | Done (`run/progression.h/.cpp`). Includes `stage_status`. Tests not written |
 | Run integration (`begin_stage`, `on_stage_cleared`) | Done (`run/run.h/.cpp`) |
 | Game loop for a stage (start, per-frame update, clear, post-stage) | Done (`gameplay/play_state.h/.cpp`, `main.cpp`). Placeholder screens |
-| Stage select logic | Done (`run/stage_select.h/.cpp`). Uses `Progression`. No raylib. Not yet called by the game loop |
+| Stage select logic | Done (`run/stage_select.h/.cpp`). Uses `Progression`. No raylib |
 | Continue lock in stage select | Logic done. `hard_locked` is always false until continues exist |
-| Stage select drawing | Not written (`render/stage_select_render`). Needs `render/layout.h` and the palette |
-| Stage select input | Not wired. `move_cursor` is not called by the game loop |
-| Stage image field (`image` in `StageDef`) | Done. Optional key, loaded in `parse_stage`. Empty when absent. Not drawn yet (stage select renders the blank slot) |
+| Stage select drawing | Done (`render/stage_select_render`). Frames, lines, cursor, status box. Dialogs are drawn in `main.cpp` |
+| Stage select input | Done. `read_cursor_move` and `stage_select_input`, called from `main.cpp` |
+| Stage image field (`image` in `StageDef`) | Done. Optional key, loaded in `parse_stage`. Drawn from `Data/textures/` on first use. A missing file leaves the slot blank and logs one warning |
 | Practice entry from the title screen | Not built. Planned as a separate title button (to-be-added list) |
 | Post-stage flow | Done (`run/post_stage.cpp`) |
 | Stage endings rule | Done (`content/stage_def.cpp`). `one_credit` is passed as `true` until continues exist |
@@ -62,7 +62,7 @@ ContentDatabase  ── stages (map), wave_pools (map), waves (map), upgrades (m
         │       │               └─► WaveRunner         one wave at a time
         │       ├─► PostStageFlow                      results → shop → stage select (or ending)
         │       └─► select_ending(...)                 final stage ending
-        └─► build_stage_select(...)                    stage select logic (uses Progression; not yet called by the game loop)
+        └─► build_stage_select(...)                    stage select logic (uses Progression)
 ```
 
 ## 3. Loading
@@ -468,7 +468,7 @@ The ending uses the difficulty read in step 1, because the clear in step 2 overw
 
 | Step | Drawn by | Enter does |
 |---|---|---|
-| `StageSelect` | `draw_stage_select` (`render/stage_select_render`). Not yet called from `main` | Handled by `stage_select_input` (arrows, Enter, Escape). Do not also call `confirm` |
+| `StageSelect` | `draw_stage_select` (`render/stage_select_render`) | Handled by `stage_select_input` (arrows, Enter, Escape). Do not also call `confirm` |
 | `Stage` | Playfield, HUD, ship, bullets, enemies | Nothing. Input is read every frame |
 | `Results` | Placeholder | `post->advance()` |
 | `Shop` | Placeholder | `post->advance()`. Nothing can be bought |
@@ -603,10 +603,7 @@ No profile data is saved yet. `load_profile` and `save_profile` were removed alo
 
 ## 10. Known risks, gaps, and deviations
 
-- **Stage select is not called from `main.cpp`.** `play_state` owns its state and input handling. `main.cpp` must call `read_cursor_move()` and `stage_select_input` each frame on the StageSelect step, and `draw_stage_select` when drawing that step.
-- **Stage select has no drawing.** The layout, lines, status box, and confirmation dialogs are not written. Drawing needs `render/layout.h` and the palette.
 - **Stage select has no tests.**
-- **Stage select dialogs are not drawn.** The replay warning and the exit confirmation have no renderer yet. `main.cpp` must draw them from `PlayState::dialog`.
 - **Removed profile API.** `ProfileProgress`, `record_entered`, `load_profile`, and `save_profile` are gone. Any caller in `main.cpp` or `play_state.cpp` will fail to build until it is updated. Those files are not yet reviewed against the change.
 - **Practice entry is not built.** Practice is planned as a separate title button, and it is on the to-be-added list.
 - **Continue lock is always off.** `hard_locked` comes from the run, which is always false until continues exist.
@@ -624,7 +621,7 @@ No profile data is saved yet. `load_profile` and `save_profile` were removed alo
 - **Bosses and cutscenes are not validated.** `boss` and `cutscene` ids in stage data are stored without checks, because those maps do not exist yet. A typo passes load and fails when the boss or cutscene is used.
 - **Background paths are not checked.**
 - **`Run::buy` gives items without charging.** Until currency exists, any item priced above 0 is unaffordable, and the placeholder upgrade (price 0, no effects) can be bought with no visible result.
-- **Stage ordering.** Stage select follows the `next_stage` chain, so id order does not matter for it. `choose_next_stage` still uses the order of the map, which is alphabetical by id. Zero-padded ids such as `stage_01` keep that order predictable until it is replaced.
+- **Stage ordering.** Stage select follows the `next_stage` chain, so id order does not matter for it.
 - **`WaveRunner::cleared()`.** Must exist in `wave_runner.h` and `wave_runner.cpp` for `StageRunner` to compile.
 - **Lifetimes.** `Run` refers to `Player`. `PlayState` holds both, so the caller keeps only the `PlayState` alive. `StageRunner` refers to its `StagePlan`, which is held in `PlayState::plan`.
 - **Ship is hardcoded.** `PlayState` always uses `"fighter_jet"` until ship selection exists.
@@ -634,5 +631,5 @@ No profile data is saved yet. `load_profile` and `save_profile` were removed alo
 - Progression: added `StageStatus` and `stage_status`. `can_start` now uses it. Added `#pragma once`.
 - Stage select: replaced the `ProfileProgress` version with the chain-based logic in section 4.6. Removed `ProfileProgress` and `record_entered`.
 - Save: removed `load_profile` and `save_profile`. Added `write_text_atomic`, which checks the stream and removes the temp file on failure.
-- Practice entry and the stage image field are recorded as pending.
+- Practice entry is recorded as pending.
 - Play state: stage select is wired in. `stage_select_input` handles arrows, Enter, Escape, and the replay and exit dialogs. `finish_stage` sets `last_clear`. `choose_next_stage` is removed.

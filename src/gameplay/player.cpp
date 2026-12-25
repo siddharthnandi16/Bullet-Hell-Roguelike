@@ -26,7 +26,8 @@ Player::Player(const ShipDef& ship, int max_lives, BulletTracker& tracker)
       slow_mode(false),
       continue_used(false),
       diagonal_movement(false),
-      tracker_(tracker)   // keep this in declaration order to avoid a warning
+      tracker_(tracker)  
+       // keep this in declaration order to avoid a warning
 {
 }
 
@@ -120,6 +121,9 @@ int Player::get_height() const {
 
 int Player::get_current_lives() const{
 return current_lives;
+}
+int Player::get_lives_lost_total() const{
+    return lives_lost_total;
 }
 //Function to add upgrades, currently incomplete
 void Player::add_upgrade(const UpgradeDef& upgrade, const ContentDatabase& db) {

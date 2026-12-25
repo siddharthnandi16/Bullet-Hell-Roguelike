@@ -62,6 +62,44 @@
     { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 240 },
     { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 300 }
   ]
+},
+{
+  "id": "forward_line",
+  "layers": [
+    { "call": "line(9count, 200length, 90angle_deg, basic_pellet)"}
+  ]
+},
+{
+  "id": "cone_60_slow",
+  "layers": [
+    { "call": "sector(6count, 60speed, 60start_deg, 120end_deg, basic_pellet)" }
+  ]
+},
+{
+  "id": "cone_60_medium",
+  "layers": [
+    { "call": "sector(6count, 120speed, 60start_deg, 120end_deg, basic_pellet)" }
+  ]
+},
+{
+  "id": "cone_60_fast",
+  "layers": [
+    { "call": "sector(6count, 240speed, 60start_deg, 120end_deg, basic_pellet)" }
+  ]
+},
+{
+  "id": "concentric_rings",
+  "layers": [
+    { "call": "ring(16count, 60speed, basic_pellet)" },
+    { "call": "ring(16count, 90speed, basic_pellet)" },
+    { "call": "ring(16count, 120speed, basic_pellet)" }
+  ]
+},
+{
+  "id": "shrapnel",
+  "layers": [
+    { "call": "ring(16count, 150speed, basic_pellet)" }
+  ]
 }
   ]
 }

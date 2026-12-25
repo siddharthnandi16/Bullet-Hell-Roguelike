@@ -1,0 +1,99 @@
+1. Type: Stymphalian Swarm
+Stage: 1
+Blurb: Bio-drones shaped like birds that fire sharp bronze feathers at the player.
+Enemy types
+Rifle: Shoots straight forward
+Shotgunner: Aimed cone
+Ring shooter: Fires medium speed rings
+Shrapnel bombs: Explode into bullets
+
+2.  Type: Space Spider Bio-Ships
+Stage: 2
+Blurb: Spiders that use webs and acid spit attacks. A hive mind swarm that seeks to increase biomass by consuming living beings.
+Enemy types: Webbers, Spitters, Laser
+Webbers: Concentric circle, slow moving bullets, zones the players
+Spitters: Shoots fast bullets straight forward or aims at them
+Laser: Tracks the player, forces them to keep moving
+Boss: Arachne, the spider queen, combines all three attack types
+
+3. Type: Sirens
+Stage: 3
+Blurb: Sirens with sound based attacks(chaotic and wide ranging), bullets change properties mid air
+Enemy types: Singer, Lurer, Refrain, Swell
+Singer: Fast circles
+Lurer: Slow aimed orbs that burst into more circles
+Refrain: Aimed line, bullets change into different types mid-air
+Tempo Shift gimmick: Many bullets will change speed or size mid-air(example: bullets start slow and suddenly speed up).
+Swell: Grows in size as it travels, explodes into a ring upon hitting the bottom of the screen
+Boss: Siren Queen, combines all attacks
+
+4. Elemental Conclave
+Stage: 4
+Blurb: A group of alien mystics that harness the power of the four classical elements to cast powerful spells. They are led by generals called Archons who
+combine the elements to create special attacks.
+Four classical elements: Earth, Water, Fire and Air
+
+Earth: Core Bastion
+A heavy, slow-moving unit that anchors itself to the screen edge.
+
+Mass drop: Slow, heavy bullets that fall in a grid.
+Seismic wave: A low horizontal line that sweeps across the screen.
+
+Water: Tide Weaver
+A flowing unit that moves in curves.
+
+Cascade: Bullets fall in a curved stream aimed toward the player.
+Undertow pool: Bullets gather in one area, then spill outward in a wide arc.
+
+Fire: Plasma Ignitor
+An aggressive unit with fast, aimed attacks.
+
+Flare burst: A short, fast spray aimed at the player.
+Ember shot: Fast single shots that arc slightly as they fall.
+
+Air: Gale Sentinel
+A fast, evasive unit that moves in erratic loops.
+
+Vortex ring: Bullets spiral outward in a ring, then curve toward the player.
+Gust line: A fast horizontal line of bullets that crosses the screen at speed.
+
+Boss: High Archon (Conclave Leader)
+Blurb: The conclave's leader fuses the four elements into spell cards. Each spell card combines two or more elements into a new attack that none of the individual units can fire.
+
+Spell cards:
+
+Mercury Poison (Earth and Water): The boss drops a grid of heavy mass drops, and ring waves follow them down, each ring firing outward on a set interval. The falling grid and the rings arrive together in waves, so the player has to dodge both at once.
+Plasma Tempest (Fire and Air): Flare bursts are carried into a vortex ring, so the fast fire spray spirals outward and curves toward the player.
+Ashen Tide (Earth and Fire): Seismic waves leave ember shots raining down across the screen, and the player must dodge both at once.
+Gale Current (Air and Water): Cascades are pushed sideways by gust lines, so the falling stream sweeps across the playfield.
+Four-Fold Crown (All four): A seismic wave, cascade, flare burst, and vortex ring fire together in a sequence, forcing the player to track every element at once.
+
+5.  Type: Astral Dragons
+Stage: 5
+Blurb: Dragons with many different types of elemental attacks
+Enemy types: Fire, Storm
+Fire: Red colour, aimed, fast, messy(many different bullet types in one shot, covers wide area)
+Storm: Combination of rain and lighting. Rain: slow blue bullets that move randomly and zone the player. Lightning: Fast teal lasers that track the player
+Ice: Hailstorm-themed attacks, icy breath that slows the player no matter what, random falling icicles
+Boss: Dragon King, combines all attack types
+
+6. The Mirror Mind (Doppelgänger-analogue, final boss)
+Blurb: A mind-reading shapeshifter that can mimic the abilities of other alien species. It copies the attacks of other bosses which the player has already got.
+
+List of spell cards
+1. From Arachne (Space Spider):
+
+Recollection ~ Web Snare: Expanding web rings that zone the player, a tracking laser that forces them to keep moving, and regular spit shots that fire in a straight line.
+
+2. From the Dragon King (Astral Dragons):
+
+Recollection ~ Elemental storm: A fire spread of mixed bullet types, ion rain that drifts toward the player, and icicles falling from the top while frost breath slows their movement.
+
+3. From the Siren Queen (Sirens):
+
+Recollection ~ Song of Fury: Singer rings that change speed partway out, lure orbs that burst into circles, and a refrain line whose bullets change type mid-air.
+
+Phases
+
+Mimic: Copies one commander's attack at a time. The player learns each copy's style.
+Chorus: Two or three copies fire together, each with a different improved pattern. 

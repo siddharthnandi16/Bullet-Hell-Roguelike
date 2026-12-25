@@ -11,8 +11,8 @@
   "start_frame": 60,
   "x": 200,
   "y": 100,
-  "script": "set_speed(40), fire_pattern_aimed(circle_burst), wait(1), fire_pattern(pinwheel),wait(1), fire_pattern(semicircle), wait(1), fire_pattern_aimed(line_aimed), wait(1), fire_pattern(spider_web), wait(5)",
-  "end_behavior": "exit"
+  "script": "set_speed(40), wait(1)",
+  "end_behavior": "self_destruct"
 }
   ]
 }

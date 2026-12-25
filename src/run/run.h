@@ -4,6 +4,7 @@
 
 #include "data/content_database.h"   // UpgradeDef, ContentDatabase, StageDef
 #include "run/progression.h"
+#include "economy/currency.h"
 
 class Player;
 
@@ -11,14 +12,12 @@ class Player;
 // The player's granted inventory is derived from `bought`.
 class Run {
 public:
-    // The run refers to the player and the database; the caller keeps both alive.
-    Run(Player& player, const ContentDatabase& db);
+    Run(Player& player, const ContentDatabase& db, Ledger& ledger);
+
+    int currency() const;
 
     // Ids of upgrades bought this run. Each can be bought once. This is the saved record.
     std::set<std::string> bought;
-
-    // Placeholder: there is no currency system yet, so the run has none.
-    int currency() const { return 0; }
 
     // Records the purchase and applies the upgrade to the player.
     // Returns false if the upgrade was already bought this run.
@@ -40,9 +39,11 @@ public:
 
     Progression& progression() { return progression_; }
     const Progression& progression() const { return progression_; }
+    const Ledger& ledger() const { return ledger_; }
 
 private:
     Player& player_;
     const ContentDatabase& db_;
+     Ledger& ledger_;
     Progression progression_;   // declared after db_, so it is built from a valid db
 };

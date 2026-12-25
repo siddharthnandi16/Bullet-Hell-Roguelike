@@ -2,6 +2,8 @@
 #include "enemy_fire.h"
 #include "render/layout.h"
 #include "gameplay/player.h"
+#include "economy/currency.h"
+#include "platform/shop_input.h"
 
 #include <cstdio>
 #include <stdexcept>
@@ -56,21 +58,27 @@ bool resolve_enemy_hits(BulletTracker& enemy_bullets, Player& player) {
 
 // Starts a stage visit. Returns false if the variant is missing or the run refuses the start.
 // The id is taken by reference, so callers must pass a copy when it lives in s.select.
+// In Practice the run is not asked: no lock, no life cost.
 bool start_stage(PlayState& s, const std::string& id, Difficulty d) {
     const StageDef& stage = s.db.stages.at(id);
     const StageVariant* variant = stage.variant(d);
     if (variant == nullptr) return false;
-    if (!s.run.begin_stage(id)) return false;   // takes a life on a replay
+    if (s.mode == SelectMode::Run && !s.run.begin_stage(id)) return false;   // takes a life on a replay
 
     // Drop the previous visit's state before building the new one.
     s.stage.reset();
     s.plan.reset();
     s.post.reset();
     s.select.reset();
+    s.shop.reset();
+    reset_shop_screen(s.shop_screen);
     s.dialog = Dialog::None;
     s.player_tracker.clear();
     s.enemy_tracker.clear();
     s.patterns.clear();
+    s.boss.reset();
+    s.boss_pool = EnemyPool{};
+    s.pending_capture_bonus = 0;
 
     const WavePool& pool = s.db.wave_pools.at(variant->wave_pool_id);
     s.plan.emplace(build_stage_plan(stage, d, pool, s.db.waves, s.rng));
@@ -83,21 +91,30 @@ bool start_stage(PlayState& s, const std::string& id, Difficulty d) {
     return true;
 }
 
-// Builds the stage select screen from the run's progression. Sets step to StageSelect.
+// Builds the stage select screen. Sets step to StageSelect.
+// In Practice the progression is ignored and no line is drawn, because last_clear is never set there.
 void open_stage_select(PlayState& s) {
     s.step = RunStep::StageSelect;
     s.dialog = Dialog::None;
-    s.select = build_stage_select(s.db, s.run.progression(), SelectMode::Run,
+    s.select = build_stage_select(s.db, s.run.progression(), s.mode,
                                   s.player.get_current_lives(),
                                   /*hard_locked=*/false,   // continue system not built yet
                                   s.last_clear);
+}
+
+// Rolls a fresh set of offers and sets step to Shop.
+// Practice never reaches here, because its post-stage flow skips the shop.
+void open_shop(PlayState& s) {
+    s.step = RunStep::Shop;
+    s.shop.emplace(s.db.upgrades, s.run, s.db.tuning.shop_size, s.rng);
+    reset_shop_screen(s.shop_screen);
 }
 
 // Maps the post-stage flow's current step onto the screen step.
 void sync_step(PlayState& s) {
     switch (s.post->current()) {
         case PostStageStep::Results:     s.step = RunStep::Results; break;
-        case PostStageStep::Shop:        s.step = RunStep::Shop; break;
+        case PostStageStep::Shop:        open_shop(s); break;
         case PostStageStep::StageSelect: open_stage_select(s); break;
         case PostStageStep::Ending:      s.step = RunStep::Ending; break;
         case PostStageStep::Done:        s.step = RunStep::Over; break;
@@ -106,11 +123,13 @@ void sync_step(PlayState& s) {
 
 // Called once the stage has run to Complete. This is the single clear hookup,
 // for both a boss at 0 HP and a boss timeout.
+// In Practice nothing is recorded, and the final stage always shows the bad ending.
 void finish_stage(PlayState& s) {
     const StageDef& stage = s.db.stages.at(s.stage_id);
+    const bool practice = s.mode == SelectMode::Practice;
 
     std::optional<Difficulty> ending_source;
-    if (stage.is_final) {
+    if (stage.is_final && !practice) {
         // Read before the clear. on_stage_cleared overwrites the last cleared difficulty,
         // and the ending depends on the stage before this one.
         ending_source = s.run.progression().last_cleared_difficulty();
@@ -119,27 +138,117 @@ void finish_stage(PlayState& s) {
         }
     }
 
-    s.run.on_stage_cleared(stage, s.difficulty);
-    s.last_clear = LastClear{stage.id, s.difficulty};
+    if (!practice) {
+        s.run.on_stage_cleared(stage, s.difficulty);
+        s.last_clear = LastClear{stage.id, s.difficulty};
+    }
 
     if (stage.is_final) {
         // one_credit is true until the continue system exists, as agreed.
-        s.ending = select_ending(*ending_source, /*one_credit=*/true);
+        // Practice is never a 1CC, so it always gets the bad ending.
+        s.ending = practice ? Ending::Bad : select_ending(*ending_source, /*one_credit=*/true);
     }
 
     s.stage.reset();
     s.plan.reset();
-    s.post.emplace(stage.is_final, /*practice=*/false);
+    s.post.emplace(stage.is_final, practice);
     sync_step(s);
 }
 
-// Called when the wave has ended. Starts the next wave, runs the boss, or finishes the stage.
+void clear_bullets(PlayState& s) {
+    s.player_tracker.clear();
+    s.enemy_tracker.clear();
+    s.patterns.clear();
+}
+
+// The boss definition for the current stage variant.
+const BossDef& current_boss_def(const PlayState& s) {
+    const StageDef& stage = s.db.stages.at(s.stage_id);
+    const StageVariant* variant = stage.variant(s.difficulty);
+    return s.db.bosses.at(variant->boss_id);
+}
+
+// Pays the capture bonuses earned during this stage. Runs in every mode, because
+// the Practice score display needs it too.
+void pay_capture_bonus(Ledger& ledger, int& pending) {
+    if (pending > 0) {
+        ledger.earn(pending);
+        pending = 0;
+    }
+}
+
+// Pays the boss clear bonus and any capture bonuses from this fight.
+// Runs as soon as the fight ends, before the shop opens.
+void pay_boss_rewards(PlayState& s) {
+    s.ledger.earn(current_boss_def(s).clear_bonus);
+    pay_capture_bonus(s.ledger, s.pending_capture_bonus);
+}
+
+void begin_boss(PlayState& s) {
+    s.boss = start_boss(current_boss_def(s), s.db, s.boss_pool);
+}
+
+// One frame of the boss fight. Runs in place of the wave path.
+void update_boss(PlayState& s, double dt) {
+    ConditionContext world;
+    world.player_x = static_cast<float>(s.player.x());
+    world.player_y = static_cast<float>(s.player.y());
+    world.playfield_bottom = static_cast<float>(kPlayH);
+
+    EnemyPool& pool = s.boss_pool;
+    BossFrame frame{pool, s.patterns, world};
+
+    std::vector<WeaponShot> shots;
+    s.boss->tick(frame, shots);
+    spawn_enemy_bullets(shots, s.db, s.enemy_tracker);
+
+    s.player_tracker.update(dt);
+    s.enemy_tracker.update(dt);
+
+    resolve_player_hits(s.player_tracker, pool);
+    pool.sweep_dead();
+
+    s.patterns.update(s.enemy_tracker,
+                      [&pool](EnemyHandle h) { return pool.alive(h); });
+
+    if (resolve_enemy_hits(s.enemy_tracker, s.player)) {
+        s.boss->note_life_lost();
+    }
+
+    // Events are drained after this frame's damage, so a spell that ends
+    // this frame is judged on everything that happened in it.
+    for (const BossEvent& ev : s.boss->drain_events()) {
+        if (ev.kind == BossEventKind::SpellEnded) {
+            clear_bullets(s);   // spell end clears the screen
+            if (ev.captured) {
+                s.pending_capture_bonus += ev.capture_bonus;
+            }
+        }
+    }
+
+    if (s.boss->finished()) {
+        // Pays all pending rewards before the shop opens.
+        pay_boss_rewards(s);
+
+        // Covers both defeat and a final-spell timeout, which ends the fight.
+        s.boss.reset();
+        s.boss_pool = EnemyPool{};
+        clear_bullets(s);
+        s.stage->on_boss_defeated();
+
+        StageEvent ev = s.stage->next();
+        if (ev.kind == StageEventKind::Complete) {
+            finish_stage(s);
+        }
+    }
+}
+
+// Called once the wave has ended. Starts the boss, or finishes the stage.
 void advance_after_wave(PlayState& s) {
     StageEvent ev = s.stage->next();
-    while (ev.kind == StageEventKind::StartBoss) {
-        // Placeholder: there is no boss fight yet, so the boss counts as defeated at once.
-        s.stage->on_boss_defeated();
-        ev = s.stage->next();
+    if (ev.kind == StageEventKind::StartBoss) {
+        begin_boss(s);
+        return;
     }
     if (ev.kind == StageEventKind::Complete) {
         finish_stage(s);
@@ -186,13 +295,14 @@ void answer_dialog(PlayState& s, bool yes) {
 }  // namespace
 
 
-PlayState::PlayState(const ContentDatabase& db_in)
+PlayState::PlayState(const ContentDatabase& db_in, SelectMode mode_in)
     : db(db_in),
+      mode(mode_in),
       player_tracker(2048, kPlayW, kPlayH),
       enemy_tracker(2048, kPlayW, kPlayH),
       // Placeholder: the ship is hardcoded until ship selection exists.
       player(db_in.ships.at("fighter_jet"), db_in.tuning.max_lives, player_tracker),
-      run(player, db_in) {
+      run(player, db_in, ledger) {
     player.add_weapon(db.ships.at(player.id()).starting_weapon, db);
     open_stage_select(*this);
 }
@@ -203,11 +313,11 @@ void confirm(PlayState& s) {
             stage_select_input(s, std::nullopt, /*enter=*/true, /*escape=*/false);
             break;
         case RunStep::Results:
-        case RunStep::Shop:
         case RunStep::Ending:
             s.post->advance();
             sync_step(s);
             break;
+        case RunStep::Shop:   // the shop reads its own keys; see update_shop
         case RunStep::Stage:
         case RunStep::Over:
             break;
@@ -231,11 +341,30 @@ void stage_select_input(PlayState& s, std::optional<CursorMove> move, bool enter
     if (enter) enter_selected_frame(s);
 }
 
+void update_shop(PlayState& s, const ShopKeys& keys) {
+    if (s.step != RunStep::Shop || !s.shop) return;
+
+    shop_input(s.shop_screen, *s.shop, s.run, keys);
+
+    // The shop is finished once the player leaves, or after the Bought dialog closes.
+    if (s.shop->finished()) {
+        s.shop.reset();
+        reset_shop_screen(s.shop_screen);
+        s.post->advance();
+        sync_step(s);
+    }
+}
+
 void update_stage(PlayState& s, const PlayerInput& input, double dt) {
     // Player: speed, movement, and firing.
     s.player.compute_current_speed(input.moving_diagonally, input.slow_mode);
     s.player.move(input.dx, input.dy, dt, 0.0, kPlayW, 0.0, kPlayH);
     s.player.update_shooting(input.fire_held);
+
+    if (s.boss) {
+        update_boss(s, dt);
+        return;
+    }
 
     if (s.stage->wave_ended()) {
         advance_after_wave(s);
@@ -245,7 +374,10 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
     ConditionContext world;
     world.player_x = static_cast<float>(s.player.x());
     world.player_y = static_cast<float>(s.player.y());
-    world.playfield_bottom = static_cast<float>(kPlayH);
+    world.playfield_left = 0.0f;
+    world.playfield_right = kPlayW;
+    world.playfield_top = 0.0f;
+    world.playfield_bottom = kPlayH;
     // Cutscene ids are ignored until the cutscene queue exists.
     s.stage->tick(world);
 

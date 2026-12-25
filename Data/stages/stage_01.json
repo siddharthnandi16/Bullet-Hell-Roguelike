@@ -8,7 +8,7 @@
   "variants": [
     {
       "difficulty": "easy",
-      "wave_pool": "placeholder_pool",
+      "wave_pool": "stage_01_pool",
       "boss": "placeholder_boss",
       "min_waves": 2,
       "max_waves": 2,

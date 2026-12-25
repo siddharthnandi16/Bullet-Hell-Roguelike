@@ -18,6 +18,9 @@ struct ConditionContext {
     bool bullet_collided = false;
     float health_fraction = 1.0f;
     float playfield_bottom = 0.0f;   // y past which an enemy counts as off screen
+    float playfield_left = 0.0f;
+    float playfield_right = 0.0f;
+    float playfield_top = 0.0f;
     float player_x = 0.0f;           // player position, used by aimed shots
     float player_y = 0.0f;
 };

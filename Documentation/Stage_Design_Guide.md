@@ -226,8 +226,6 @@ The shop opens after each non-final stage in a real run.
 - Upgrades that were offered but not bought can appear again on a later visit.
 - The shop has a **Leave** button. It also has a **Buy** button, which asks for confirmation before the purchase.
 
-The shop screen is a placeholder for now. Enter leaves the shop, and nothing can be bought.
-
 ## 10. Checklist before testing a stage
 
 **Waves**
@@ -285,12 +283,7 @@ The game reports the file and the key that caused each error. These are the ones
 
 These affect what designers can test:
 
-- **Bosses.** The boss id is stored, but no boss plays. The game counts the boss as beaten when the waves run out.
 - **Cutscenes.** Cutscene points are stored, but nothing plays them. Timed-out waves do not trigger their points.
 - **Endings text.** `endings.json` loads, but the ending screen still shows fixed headings: "SECRET ENDING" or "BAD ENDING".
 - **Continues and run over.** No run can use a continue, so the hard lock never turns on. Lives at zero do not end the run yet. The player keeps playing.
-- **Currency.** The shop cannot charge for items.
-- **Shop screen.** It is a placeholder. Nothing can be bought.
-- **Practice.** It is planned, with its own title button, and is not reachable yet.
 - **Saving progress.** Unlocks are part of the run's saved state. Saving and suspend are not written.
-- **Results screen.** It is a placeholder.

@@ -8,7 +8,10 @@
 #include "render/bullet_render.h"
 #include "render/enemy_render.h"
 #include "render/stage_select_render.h"
+#include "render/titlescreen_render.h"
 #include "gameplay/play_state.h"
+#include "render/shop_render.h"
+#include "render/draw_results.h"
 
 #include <algorithm>
 #include <optional>
@@ -16,30 +19,11 @@
 // Title: the menu. Run: a run is in progress, and step says which screen it is on.
 enum class Screen { Title, Run };
 
-// Button is laid out in screen space, centered on the window.
-Rectangle StartButtonRect(int winW, int winH) {
-    const float w = 240.0f, h = 56.0f;
-    return { (winW - w) / 2.0f, winH * 0.6f, w, h };
-}
-
-void DrawTitle(int winW, int winH, Rectangle button, bool hovered) {
-    ClearBackground(BLACK);
-
-    const char* title = "BULLET-HELL ROGUELIKE";
-    int titleSize = 40;
-    DrawText(title, (winW - MeasureText(title, titleSize)) / 2, (int)(winH * 0.3f),
-             titleSize, { 80, 200, 255, 255 });
-
-    Color fill = hovered ? Color{ 40, 90, 120, 255 } : Color{ 20, 50, 70, 255 };
-    DrawRectangleRec(button, fill);
-    DrawRectangleLinesEx(button, 2.0f, { 80, 200, 255, 255 });
-
-    const char* label = "START GAME";
-    int labelSize = 28;
-    DrawText(label,
-             (int)(button.x + (button.width - MeasureText(label, labelSize)) / 2),
-             (int)(button.y + (button.height - labelSize) / 2),
-             labelSize, WHITE);
+// Moves the title cursor up (delta -1) or down (delta +1), wrapping at the ends.
+TitleButton MoveTitleSelection(TitleButton b, int delta) {
+    const int n = kTitleButtonCount;
+    const int i = ((static_cast<int>(b) + delta) % n + n) % n;
+    return static_cast<TitleButton>(i);
 }
 
 void DrawPlayfieldFrame(const Layout& l) {
@@ -108,6 +92,7 @@ int main() {
     SetTargetFPS(60);
 
     Screen screen = Screen::Title;
+    TitleButton title_selected = TitleButton::Start;
     ContentDatabase db = load_content_database("Data");
 
     // Created when a run starts, so each run begins from fresh state.
@@ -118,18 +103,27 @@ int main() {
         const int winW = GetScreenWidth();
         const int winH = GetScreenHeight();
         const Layout layout = ComputeLayout(winW, winH);
-        const Rectangle button = StartButtonRect(winW, winH);
-        const bool hovered = CheckCollisionPointRec(GetMousePosition(), button);
 
         if (screen == Screen::Title) {
             if (IsKeyPressed(KEY_ESCAPE)) {
                 break;   // quit from the title, as before
             }
+            if (IsKeyPressed(KEY_UP))   title_selected = MoveTitleSelection(title_selected, -1);
+            if (IsKeyPressed(KEY_DOWN)) title_selected = MoveTitleSelection(title_selected, +1);
+
+            // Hovering a button moves the cursor onto it.
+            const std::optional<TitleButton> hovered =
+                TitleButtonAt(winW, winH, GetMousePosition());
+            if (hovered) title_selected = *hovered;
             const bool clicked = hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
-            if (IsKeyPressed(KEY_ENTER) || clicked) {
-                play.emplace(db);
-                screen = Screen::Run;
-            }
+    if (IsKeyPressed(KEY_ENTER) || clicked) {
+    if (title_selected == TitleButton::Start) {
+        play.emplace(db);
+    } else {
+        play.emplace(db, SelectMode::Practice);
+    }
+    screen = Screen::Run;
+        }
         } else if (play) {
             switch (play->step) {
                 case RunStep::Stage: {
@@ -152,7 +146,13 @@ int main() {
                                        IsKeyPressed(KEY_ESCAPE));
                     break;
                 case RunStep::Results:
+                 if (IsKeyPressed(KEY_ENTER)) {
+                        confirm(*play);
+                    }
+                    break;
                 case RunStep::Shop:
+                update_shop(*play, read_shop_keys());
+                break;
                 case RunStep::Ending:
                     if (IsKeyPressed(KEY_ENTER)) {
                         confirm(*play);
@@ -168,7 +168,7 @@ int main() {
         BeginDrawing();
         ClearBackground(BLACK);
         if (screen == Screen::Title) {
-            DrawTitle(winW, winH, button, hovered);
+            DrawTitle(winW, winH, title_selected);
         } else if (play) {
             switch (play->step) {
                 case RunStep::Stage:
@@ -178,7 +178,8 @@ int main() {
                     draw_bullets(play->player_tracker, layout, db.palette);
                     draw_bullets(play->enemy_tracker, layout, db.palette);
                     if (play->stage && !play->stage->wave_ended()) {
-                        draw_enemies(play->stage->enemies(), layout);
+                        const EnemyPool& pool = play->boss ? play->boss_pool : play->stage->enemies();
+                        draw_enemies(pool, layout);
                     }
                     break;
                 case RunStep::StageSelect:
@@ -190,10 +191,13 @@ int main() {
                     DrawStageDialog(layout, play->dialog);
                     break;
                 case RunStep::Results:
-                    DrawPlaceholderScreen(winW, winH, "RESULTS", "Press Enter to continue");
+                 results_render::draw_results(play->run.ledger(), play->player,
+                                                     play->player.get_lives_lost_total(), winW, winH);
                     break;
                 case RunStep::Shop:
-                    DrawPlaceholderScreen(winW, winH, "SHOP", "Press Enter to leave");
+                    if (play->shop) {
+        draw_shop(*play->shop, play->run, play->shop_screen, layout, db.palette);
+    }
                     break;
                 case RunStep::Ending:
                     DrawPlaceholderScreen(winW, winH, EndingHeading(*play),

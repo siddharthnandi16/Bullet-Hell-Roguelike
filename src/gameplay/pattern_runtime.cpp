@@ -134,3 +134,14 @@ void PatternRuntime::remove_at(std::size_t i) {
     }
     instances_.pop_back();
 }
+//Stops every pattern instance started by a given enemy
+void PatternRuntime::cancel_owner(EnemyHandle owner) {
+    std::size_t i = 0;
+    while (i < instances_.size()) {
+        if (instances_[i].owner == owner) {
+            remove_at(i);   // swap with last, so don't advance i
+        } else {
+            ++i;
+        }
+    }
+}

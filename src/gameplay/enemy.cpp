@@ -3,7 +3,20 @@
 #include "enemy_script.h"
 
 #include <utility>
+namespace {
 
+// An enemy this far past any edge is removed. It is larger than the biggest enemy,
+// so an enemy that is still partly on screen is never removed.
+constexpr float kOffscreenMargin = 32.0f;
+
+bool outside_playfield(float x, float y, const ConditionContext& world) {
+    return x < world.playfield_left - kOffscreenMargin ||
+           x > world.playfield_right + kOffscreenMargin ||
+           y < world.playfield_top - kOffscreenMargin ||
+           y > world.playfield_bottom + kOffscreenMargin;
+}
+
+}  // namespace
 // ---- EnemyPool ----
 
 EnemyHandle EnemyPool::spawn(Enemy enemy) {
@@ -125,6 +138,9 @@ Enemy Enemy::from_spawn(const SpawnDef& spawn, const ContentDatabase& db,
         end = EndBehavior::Exit;
     } else if (spawn.end_behavior == "loop") {
         end = EndBehavior::Loop;
+    }
+    else if (spawn.end_behavior == "self_destruct") {
+        end = EndBehavior::SelfDestruct;
     } else {
         throw DataError("spawn of enemy '" + def.id + "' has unknown end_behavior '" +
                         spawn.end_behavior + "'");
@@ -165,7 +181,9 @@ void Enemy::tick(const ConditionContext& world,
     }
     actx_.pattern_requests.clear();
 
-    if (actx_.despawn_requested || script_.finished()) {
+    // Checked last, and independent of the script, so every exit removes the enemy.
+    if (actx_.despawn_requested || script_.finished() ||
+        outside_playfield(x_, y_, world)) {
         despawn_ = true;
     }
 }
@@ -193,6 +211,14 @@ WeaponShot Enemy::shot_for(const std::string& weapon_name, float aim_deg) const 
     throw DataError("enemy '" + def_->id + "' script fires unknown weapon '" + weapon_name + "'");
 }
 
+void Enemy::set_position(float x, float y) {
+    x_ = x;
+    y_ = y;
+}
+
+void Enemy::set_health(int health) {
+    health_ = health;
+}
 // ---- Update ----
 
 void update_enemies(EnemyPool& enemies,
