@@ -94,6 +94,12 @@
     { "call": "ring(16count, 90speed, basic_pellet)" },
     { "call": "ring(16count, 120speed, basic_pellet)" }
   ]
+},
+{
+  "id": "shrapnel",
+  "layers": [
+    { "call": "ring(16count, 150speed, basic_pellet)" }
+  ]
 }
   ]
 }

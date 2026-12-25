@@ -1,7 +1,7 @@
 {
   "id": "stage_01_pool",
   "entries": [
-    { "wave_id": "placeholder",   "weight": { "easy": 1, "hard": 1 } },
-    { "wave_id": "placeholder_b", "weight": { "easy": 1, "hard": 1 } }
+    { "wave_id": "intro_1-1",   "weight": { "easy": 1, "hard": 1 } },
+    { "wave_id": "intro_1-2", "weight": { "easy": 1, "hard": 1 } }
   ]
 }

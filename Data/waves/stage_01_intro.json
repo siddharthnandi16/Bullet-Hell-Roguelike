@@ -1,0 +1,50 @@
+{
+  "id": "intro_1-1",
+  "difficulty": 1,
+  "base_payout": 100,
+  "par_seconds": 10,
+  "timeout_frames": 900,
+  "tags": [],
+  "spawns": [
+   {
+  "enemy": "scout_drone",
+  "start_frame": 60,
+  "x": 0,
+  "y": 100,
+  "script": "set_speed(60), move(right, 3)",
+  "end_behavior": "loop"
+},
+  {
+  "enemy": "scout_drone",
+  "start_frame": 120,
+  "x": 0,
+  "y": 100,
+  "script": "set_speed(60), move(right, 3)",
+  "end_behavior": "loop"
+},
+ {
+  "enemy": "scout_drone",
+  "start_frame": 180,
+  "x": 0,
+  "y": 100,
+  "script": "set_speed(60), move(right, 3)",
+  "end_behavior": "loop"
+},
+ {
+  "enemy": "scout_drone",
+  "start_frame": 240,
+  "x": 0,
+  "y": 100,
+  "script": "set_speed(60), move(right, 3)",
+  "end_behavior": "loop"
+},
+ {
+  "enemy": "scout_drone",
+  "start_frame": 300,
+  "x": 0,
+  "y": 100,
+  "script": "set_speed(60), move(right, 3)",
+  "end_behavior": "loop"
+}
+  ]
+}

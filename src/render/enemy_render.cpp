@@ -76,23 +76,34 @@ void draw_one_enemy(const Enemy& e, const Layout& layout) {
         return;
     }
 
-    const RenderTexture2D& tex = glyph_texture(e);
+    const Font font = GetFontDefault();
     const Vector2 origin = ToScreen(layout, e.x(), e.y());
 
-    // Render textures are stored upside down, so the source height is negative.
-    const Rectangle src{
-        0.0f,
-        0.0f,
-        static_cast<float>(tex.texture.width),
-        -static_cast<float>(tex.texture.height)};
+    const float cols = static_cast<float>(rows.front().size());
+    const float nrows = static_cast<float>(rows.size());
+    const float cell_w = static_cast<float>(e.width()) * layout.scale / cols;
+    const float cell_h = static_cast<float>(e.height()) * layout.scale / nrows;
+    const float font_size = cell_h;
 
-    const Rectangle dst{
-        origin.x,
-        origin.y,
-        static_cast<float>(e.width()) * layout.scale,
-        static_cast<float>(e.height()) * layout.scale};
+    const Rgba& c = e.color();
+    const Color color{c.r, c.g, c.b, c.a};
 
-    DrawTexturePro(tex.texture, src, dst, Vector2{0.0f, 0.0f}, 0.0f, WHITE);
+    for (std::size_t r = 0; r < rows.size(); ++r) {
+        for (std::size_t col = 0; col < rows[r].size(); ++col) {
+            const char ch = rows[r][col];
+            if (ch == ' ') {
+                continue;
+            }
+
+            const char text[2] = {ch, '\0'};
+            const Vector2 measured = MeasureTextEx(font, text, font_size, 0.0f);
+
+            const float x = origin.x + static_cast<float>(col) * cell_w + (cell_w - measured.x) * 0.5f;
+            const float y = origin.y + static_cast<float>(r) * cell_h + (cell_h - measured.y) * 0.5f;
+
+            DrawTextEx(font, text, Vector2{x, y}, font_size, 0.0f, color);
+        }
+    }
 }
 
 }  // namespace
