@@ -6,6 +6,10 @@
 namespace {
 constexpr double PI = 3.14159265358979;
 constexpr double DEG2RAD = PI / 180.0;
+// Largest distance, in logic units, between test samples of a swept hit.
+// It must stay below the smallest expanded radius, or a fast pass can slip between samples.
+constexpr double kSweepStepUnits = 2.0;
+constexpr int kMaxSweepSteps = 32;
 } // namespace
 bool circle_hits_rect(const Circle& c, const RectBullet& b) {
     // Move the circle centre into the bullet's frame.
@@ -71,6 +75,53 @@ std::vector<BulletHit> BulletTracker::collide(const std::vector<Circle>& targets
                 remove_at(i);
                 break;
             }
+        }
+    }
+    return hits;
+}
+
+std::vector<BulletHit> BulletTracker::collide_swept(const std::vector<SweptCircle>& targets,
+                                                    double dt, double forgiveness) {
+    std::vector<BulletHit> hits;
+
+    // Walk backwards so swap-with-last removal never skips an unchecked bullet.
+    for (std::size_t i = bullets_.size(); i-- > 0;) {
+        const RectBullet& b = bullets_[i];
+
+        // Bullet centre at the start and end of the frame.
+        const double bx1 = b.x, by1 = b.y;
+        const double bx0 = b.x - b.vx * dt, by0 = b.y - b.vy * dt;
+        const double dbx = bx1 - bx0, dby = by1 - by0;
+
+        bool removed = false;
+        for (std::size_t t = 0; t < targets.size() && !removed; ++t) {
+            const SweptCircle& s = targets[t];
+            const double dtx = s.x1 - s.x0, dty = s.y1 - s.y0;
+
+            // Sample by relative motion, so a fast bullet and a moving target are both covered.
+            const double rel = std::hypot(dbx - dtx, dby - dty);
+            int steps = static_cast<int>(std::ceil(rel / kSweepStepUnits));
+            steps = std::clamp(steps, 1, kMaxSweepSteps);
+
+            const double r = s.r + forgiveness;
+            for (int k = 0; k <= steps; ++k) {
+                const double u = static_cast<double>(k) / steps;
+
+                Circle c{ s.x0 + dtx * u, s.y0 + dty * u, r };
+                RectBullet at = b;
+                at.x = bx0 + dbx * u;
+                at.y = by0 + dby * u;
+
+                if (circle_hits_rect(c, at)) {
+                    hits.push_back({ t, static_cast<double>(b.bullet_type->damage) });
+                    removed = true;
+                    break;
+                }
+            }
+        }
+
+        if (removed) {
+            remove_at(i);
         }
     }
     return hits;

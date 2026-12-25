@@ -10,22 +10,37 @@
 #include <vector>
 
 namespace {
-
+// Extra reach, in logic units, added to every enemy hitbox against player bullets.
+// Bullets within this distance of the sprite's edge count as hits.
+// On screen this is kPlayerHitForgiveness * layout.scale pixels, so at scale 1 it is about 5 px.
+constexpr double kPlayerHitForgiveness = 2.0;
 // Resolves damage from player bullets to enemies.
 // Hitboxes are built in dense pool order, so hit.target indexes the pool's
 // dense storage. handle_at() turns that index into a handle before lookup.
-void resolve_player_hits(BulletTracker& tracker, EnemyPool& enemies) {
-    std::vector<Circle> hitboxes;
+void resolve_player_hits(BulletTracker& tracker, EnemyPool& enemies, double dt) {
+    std::vector<SweptCircle> hitboxes;
+    std::vector<EnemyHandle> handles;
     hitboxes.reserve(enemies.size());
+    handles.reserve(enemies.size());
+
     for (const Enemy& e : enemies) {
-        // Assumed: circular hitbox with radius = half the enemy's width.
-        hitboxes.push_back({e.x(), e.y(), e.width() / 2.0f});
+        // Assumed: x() and y() are the top-left corner, so the centre is half a size in.
+        // If they turn out to be the centre, drop the half-size terms.
+        const double hw = e.width() / 2.0;
+        const double hh = e.height() / 2.0;
+
+        // Start and end of the frame, so the target's own motion is swept too.
+        hitboxes.push_back({
+            e.prev_x() + hw, e.prev_y() + hh,
+            e.x() + hw,      e.y() + hh,
+            hw                       // radius: half the width, as before
+        });
+        handles.push_back(e.handle());
     }
 
-    for (const BulletHit& hit : tracker.collide(hitboxes)) {
-        // Bomb damage is not involved here, so from_bomb is false.
-        // The pool is not changed during this loop, so the handle is current.
-        Enemy* target = enemies.get(enemies.handle_at(hit.target));
+    // Handles are stored instead of dense indices, so removals cannot misroute a hit.
+    for (const BulletHit& hit : tracker.collide_swept(hitboxes, dt, kPlayerHitForgiveness)) {
+        Enemy* target = enemies.get(handles[hit.target]);
         if (target == nullptr) {
             continue;
         }
@@ -205,7 +220,7 @@ void update_boss(PlayState& s, double dt) {
     s.player_tracker.update(dt);
     s.enemy_tracker.update(dt);
 
-    resolve_player_hits(s.player_tracker, pool);
+    resolve_player_hits(s.player_tracker, pool, dt);
     pool.sweep_dead();
 
     s.patterns.update(s.enemy_tracker,
@@ -406,7 +421,7 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
 
     // Player bullets can kill enemies. Remove the dead before patterns update,
     // so a pattern whose owner died this frame stops now.
-    resolve_player_hits(s.player_tracker, enemies);
+    resolve_player_hits(s.player_tracker, enemies, dt);
     enemies.sweep_dead();
 
     s.patterns.update(s.enemy_tracker,

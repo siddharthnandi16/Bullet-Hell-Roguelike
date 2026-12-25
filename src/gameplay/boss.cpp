@@ -35,6 +35,10 @@ void BossFsm::tick(BossFrame& frame, std::vector<WeaponShot>& out_shots) {
         return;
     }
 
+    // Recorded before the state script moves the body, so the swept collision
+    // test covers exactly this frame's motion.
+    body->snapshot_position();
+
     const float fraction = std::clamp(
         static_cast<float>(body->health()) / static_cast<float>(def_.max_health), 0.0f, 1.0f);
 
