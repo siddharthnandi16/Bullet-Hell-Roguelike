@@ -1,0 +1,82 @@
+{
+  "id": "stage_01_feather_storm",
+  "difficulty": 3,
+  "base_payout": 220,
+  "par_seconds": 30,
+  "timeout_frames": 3000,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "ring_drone",
+      "start_frame": 60,
+      "x": 50,
+      "y": 30,
+      "script": "set_speed(25), move(down, 1), fire_pattern(concentric_rings), wait(1.5), fire_pattern(concentric_rings), wait(1.5), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "ring_drone",
+      "start_frame": 75,
+      "x": 300,
+      "y": 30,
+      "script": "set_speed(25), move(down, 1), fire_pattern(concentric_rings), wait(1.5), fire_pattern(concentric_rings), wait(1.5), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "attack_drone",
+      "start_frame": 150,
+      "x": 110,
+      "y": 30,
+      "script": "set_speed(40), move(down, 1), fire_pattern(forward_line), wait(1), fire_pattern(forward_line), wait(1), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "ring_drone",
+      "start_frame": 240,
+      "x": 170,
+      "y": 30,
+      "script": "set_speed(25), move(down, 1), fire_pattern(concentric_rings), wait(1.5), fire_pattern(concentric_rings), wait(1.5), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "attack_drone",
+      "start_frame": 270,
+      "x": 250,
+      "y": 30,
+      "script": "set_speed(40), move(down, 1), fire_pattern(forward_line), wait(1), fire_pattern(forward_line), wait(1), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "bomb_drone",
+      "start_frame": 580,
+      "x": 280,
+      "y": 30,
+      "script": "set_speed(50), move(down, 3), fire_pattern(shrapnel)",
+      "end_behavior": "self_destruct"
+    },
+    {
+      "enemy": "bomb_drone",
+      "start_frame": 680,
+      "x": 60,
+      "y": 30,
+      "script": "set_speed(50), move(down, 3), fire_pattern(shrapnel)",
+      "end_behavior": "self_destruct"
+    },
+    {
+      "enemy": "bomb_drone",
+      "start_frame": 780,
+      "x": 190,
+      "y": 30,
+      "script": "set_speed(50), move(down, 3), fire_pattern(shrapnel)",
+      "end_behavior": "self_destruct"
+    },
+    {
+      "enemy": "bomb_drone",
+      "start_frame": 880,
+      "x": 100,
+      "y": 30,
+      "script": "set_speed(50), move(down, 3), fire_pattern(shrapnel)",
+      "end_behavior": "self_destruct"
+    }
+  ]
+}

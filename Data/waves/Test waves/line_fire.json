@@ -1,0 +1,34 @@
+{
+  "id": "line_fire",
+  "difficulty": 2,
+  "base_payout": 100,
+  "par_seconds": 10,
+  "timeout_frames": 900,
+  "tags": [],
+  "spawns": [
+   {
+  "enemy": "attack_drone",
+  "start_frame": 60,
+  "x": 0,
+  "y": 50,
+  "script": "set_speed(40), fire_pattern(burst_fire), move(right, 1), fire_pattern(burst_fire), wait(1)",
+  "end_behavior": "loop"
+},
+ {
+  "enemy": "attack_drone",
+  "start_frame": 90,
+  "x": 0,
+  "y": 100,
+  "script": "set_speed(40), fire_pattern(burst_fire), move(right, 2), fire_pattern(burst_fire), wait(1)",
+  "end_behavior": "loop"
+},
+ {
+  "enemy": "attack_drone",
+  "start_frame": 120,
+  "x": 0,
+  "y": 150,
+  "script": "set_speed(40), fire_pattern(burst_fire), move(right, 3), fire_pattern(burst_fire), wait(1)",
+  "end_behavior": "loop"
+}
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "id": "feather_storm",
+  "difficulty": 3,
+  "base_payout": 200,
+  "par_seconds": 10,
+  "timeout_frames": 1800,
+  "tags": [],
+  "spawns": [
+   {
+  "enemy": "elite_drone",
+  "start_frame": 60,
+  "x": 200,
+  "y": 0,
+  "script": "set_speed(60), move(down, 1), wait(1), fire_pattern(circle_burst), wait(1)",
+  "end_behavior": "loop"
+},
+   {
+  "enemy": "shotgun_drone",
+  "start_frame": 60,
+  "x": 150,
+  "y": 0,
+  "script": "set_speed(60), move(down, 1), wait(1), fire_pattern(cone_60_medium), wait(1), fire_pattern(cone_60_medium)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "shotgun_drone",
+  "start_frame": 60,
+  "x": 200,
+  "y": 0,
+  "script": "set_speed(60), move(down, 1), wait(1), fire_pattern(cone_60_medium), wait(1), fire_pattern(cone_60_medium)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 60,
+  "x": 0,
+  "y": 50,
+  "script": "set_speed(40), move(right, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 60,
+  "x": 384,
+  "y": 50,
+  "script": "set_speed(40), move(left, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 60,
+  "x": 0,
+  "y": 50,
+  "script": "set_speed(40), move(right, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 80,
+  "x": 0,
+  "y": 50,
+  "script": "set_speed(40), move(left, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 80,
+  "x": 384,
+  "y": 50,
+  "script": "set_speed(40), move(left, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 100,
+  "x": 0,
+  "y": 50,
+  "script": "set_speed(40), move(left, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 100,
+  "x": 384,
+  "y": 50,
+  "script": "set_speed(40), move(left, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 120,
+  "x": 384,
+  "y": 50,
+  "script": "set_speed(40), move(left, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 120,
+  "x": 0,
+  "y": 50,
+  "script": "set_speed(40), move(left, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 140,
+  "x": 384,
+  "y": 50,
+  "script": "set_speed(40), move(left, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 140,
+  "x": 0,
+  "y": 50,
+  "script": "set_speed(40), move(left, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 160,
+  "x": 384,
+  "y": 50,
+  "script": "set_speed(40), move(left, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "attack_drone",
+  "start_frame": 160,
+  "x": 0,
+  "y": 50,
+  "script": "set_speed(40), move(left, 1), wait(1), fire_pattern(aimed_burst), wait(1), fire_pattern(aimed_burst)",
+  "end_behavior": "loop"
+}
+  ]
+}

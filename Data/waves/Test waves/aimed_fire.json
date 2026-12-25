@@ -1,0 +1,42 @@
+{
+  "id": "aimed_intro",
+  "difficulty": 2,
+  "base_payout": 100,
+  "par_seconds": 10,
+  "timeout_frames": 900,
+  "tags": [],
+  "spawns": [
+   {
+  "enemy": "attack_drone",
+  "start_frame": 60,
+  "x": 50,
+  "y": 0,
+  "script": "set_speed(40),  move(down, 1), fire_pattern_aimed(aimed_burst), wait(1)",
+  "end_behavior": "loop"
+},
+  {
+  "enemy": "attack_drone",
+  "start_frame": 60,
+  "x": 100,
+  "y": 0,
+  "script": "set_speed(40),  move(down, 1), fire_pattern_aimed(aimed_burst), wait(1)",
+  "end_behavior": "loop"
+},
+  {
+  "enemy": "attack_drone",
+  "start_frame": 60,
+  "x": 150,
+  "y": 0,
+  "script": "set_speed(40),  move(down, 1), fire_pattern_aimed(aimed_burst), wait(1)",
+  "end_behavior": "loop"
+},
+  {
+  "enemy": "attack_drone",
+  "start_frame": 60,
+  "x": 200,
+  "y": 0,
+  "script": "set_speed(40),  move(down, 1), fire_pattern_aimed(aimed_burst), wait(1)",
+  "end_behavior": "loop"
+}
+  ]
+}

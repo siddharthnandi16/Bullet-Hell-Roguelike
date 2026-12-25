@@ -1,0 +1,42 @@
+{
+  "id": "stage_01_intro_scouts",
+  "difficulty": 1,
+  "base_payout": 100,
+  "par_seconds": 20,
+  "timeout_frames": 2400,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "scout_drone",
+      "start_frame": 60,
+      "x": 60,
+      "y": 40,
+      "script": "set_speed(70), move_and_shoot(down, enemy_blaster, 1.5)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "scout_drone",
+      "start_frame": 130,
+      "x": 300,
+      "y": 40,
+      "script": "set_speed(70), move_and_shoot(down, enemy_blaster, 1.5)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "scout_drone",
+      "start_frame": 200,
+      "x": 180,
+      "y": 40,
+      "script": "set_speed(70), move(left, 0.5), move_and_shoot(down, enemy_blaster, 1.5)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "scout_drone",
+      "start_frame": 270,
+      "x": 120,
+      "y": 40,
+      "script": "set_speed(70), move(right, 0.5), move_and_shoot(down, enemy_blaster, 1.5)",
+      "end_behavior": "exit"
+    }
+  ]
+}

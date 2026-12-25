@@ -1,0 +1,78 @@
+{
+  "id": "stage_01_boss",
+  "concept": "placeholder: carrier launching drone squadrons",
+  "portrait": "textures/portraits/stage_01_boss.png",
+  "body_enemy": "aircraft_carrier",
+  "start_x": 160,
+  "start_y": 80,
+  "max_health": 50,
+  "clear_bonus": 500,
+  "start_state": "plain_1",
+  "states": [
+    {
+      "id": "plain_1",
+      "kind": "plain",
+      "end_behavior": "loop",
+      "script": "set_speed(40), move(left, 1.5), fire_pattern(line), wait(1), move(right, 3), fire_pattern(line), wait(1), move(left, 1.5)",
+      "transitions": [
+        {
+          "when": "timer",
+          "frames": 1200,
+          "to": "spell_1"
+        }
+      ]
+    },
+    {
+      "id": "spell_1",
+      "kind": "spell",
+      "end_behavior": "loop",
+      "capture_bonus": 300,
+      "script": "set_speed(30), move(left, 1), fire_pattern(line), wait(0.5), move(right, 2), fire_pattern(line), wait(0.5), move(left, 2), fire_pattern(line), wait(0.5), move(right, 1)",
+      "transitions": [
+        {
+          "when": "health",
+          "at_or_below": 0.3,
+          "to": "spell_2"
+        },
+        {
+          "when": "timer",
+          "frames": 1800,
+          "to": "spell_2"
+        }
+      ]
+    },
+    {
+      "id": "spell_2",
+      "kind": "spell",
+      "end_behavior": "loop",
+      "capture_bonus": 400,
+      "script": "set_speed(20), fire_pattern(concentric_rings), wait(1), fire_pattern_aimed(aimed_burst), wait(0.5), fire_pattern_aimed(aimed_burst), wait(0.5), move(left, 1), fire_pattern(concentric_rings), wait(1), move(right, 2), fire_pattern_aimed(aimed_burst), wait(0.5), move(left, 1)",
+      "transitions": [
+        {
+          "when": "health",
+          "at_or_below": 0.3,
+          "to": "spell_3"
+        },
+        {
+          "when": "timer",
+          "frames": 2100,
+          "to": "spell_3"
+        }
+      ]
+    },
+    {
+      "id": "spell_3",
+      "kind": "spell",
+      "end_behavior": "loop",
+      "script": "set_speed(40), move(left, 1), fire_pattern(shrapnel), wait(0.3), move(right, 1), fire_pattern(shrapnel), wait(0.3), move(right, 1), fire_pattern(shrapnel), wait(0.3), move(left, 1), fire_pattern_aimed(aimed_burst), wait(0.3), move(left, 1), fire_pattern(shrapnel), wait(0.3), move(right, 2), fire_pattern_aimed(aimed_burst), wait(0.3), move(left, 1)",
+      "capture_bonus": 0,
+      "transitions": [
+        {
+          "when": "timer",
+          "frames": 2400,
+          "to": "end"
+        }
+      ]
+    }
+  ]
+}

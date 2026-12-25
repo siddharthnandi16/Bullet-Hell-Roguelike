@@ -64,6 +64,32 @@
       "bomb_immune": false,
       "required_to_clear": true,
       "tags": []
+    },
+    {
+      "id": "elite_drone",
+      "width": 25,
+      "height": 25,
+      "max_health": 10,
+      "weapons": ["enemy_blaster"],
+      "glyph": ["E"],
+      "color": "enemy",
+      "contact_damage": 1,
+      "bomb_immune": false,
+      "required_to_clear": true,
+      "tags": []
+    },
+    {
+      "id": "aircraft_carrier",
+      "width": 50,
+      "height": 50,
+      "max_health": 50,
+      "weapons": ["enemy_blaster"],
+      "glyph": ["B"],
+      "color": "enemy",
+      "contact_damage": 1,
+      "bomb_immune": false,
+      "required_to_clear": true,
+      "tags": []
     }
   ]
 }

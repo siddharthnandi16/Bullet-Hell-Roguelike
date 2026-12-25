@@ -1,0 +1,50 @@
+{
+  "id": "bomb_drone_attack",
+  "difficulty": 1,
+  "base_payout": 100,
+  "par_seconds": 10,
+  "timeout_frames": 900,
+  "tags": [],
+  "spawns": [
+   {
+  "enemy": "bomb_drone",
+  "start_frame": 60,
+  "x": 100,
+  "y": 0,
+  "script": "set_speed(60), move(down, 2), fire_pattern(shrapnel)",
+  "end_behavior": "self_destruct"
+},
+ {
+  "enemy": "bomb_drone",
+  "start_frame": 60,
+  "x": 300,
+  "y": 0,
+  "script": "set_speed(60), move(down, 2), fire_pattern(shrapnel)",
+  "end_behavior": "self_destruct"
+},
+{
+  "enemy": "bomb_drone",
+  "start_frame": 120,
+  "x": 150,
+  "y": 0,
+  "script": "set_speed(60), move(down, 2), fire_pattern(shrapnel)",
+  "end_behavior": "self_destruct"
+},
+{
+  "enemy": "bomb_drone",
+  "start_frame": 120,
+  "x": 200,
+  "y": 0,
+  "script": "set_speed(60), move(down, 2), fire_pattern(shrapnel)",
+  "end_behavior": "self_destruct"
+},
+{
+  "enemy": "bomb_drone",
+  "start_frame": 120,
+  "x": 250,
+  "y": 0,
+  "script": "set_speed(60), move(down, 2), fire_pattern(shrapnel)",
+  "end_behavior": "self_destruct"
+}
+  ]
+}
