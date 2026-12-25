@@ -14,6 +14,8 @@ namespace {
 constexpr int kCellW = 10;
 constexpr int kCellH = 16;
 constexpr int kFontSize = 16;
+// Set to false once sprite textures are ready.
+constexpr bool kUseTextGlyphs = true;
 
 Color to_raylib(const Rgba& c) {
     return Color{c.r, c.g, c.b, c.a};
@@ -109,11 +111,18 @@ void draw_one_enemy(const Enemy& e, const Layout& layout) {
 }  // namespace
 
 void draw_enemies(const EnemyPool& enemies, const Layout& layout) {
+    BeginScissorMode(static_cast<int>(layout.play.x),
+                     static_cast<int>(layout.play.y),
+                     static_cast<int>(layout.play.width),
+                     static_cast<int>(layout.play.height));
+
     for (const Enemy& e : enemies) {
         if (e.alive()) {
             draw_one_enemy(e, layout);
         }
     }
+
+    EndScissorMode();
 }
 
 void unload_enemy_textures() {
