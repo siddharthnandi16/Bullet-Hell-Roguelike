@@ -4,7 +4,7 @@
       "id": "basic_blaster",
       "display_name": "Blaster",
       "bullet_type": "basic_pellet",
-      "fire_interval_frames": 10,
+      "fire_interval_frames": 30,
       "starting_level": 1,
       "tags": [],
       "levels": [

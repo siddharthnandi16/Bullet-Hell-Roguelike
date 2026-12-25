@@ -29,22 +29,6 @@
   "y": 100,
   "script": "set_speed(60), move_and_shoot(right,enemy_blaster, 3)",
   "end_behavior": "loop"
-},
-  {
-  "enemy": "attack_drone",
-  "start_frame": 420,
-  "x": 0,
-  "y": 100,
-  "script": "set_speed(60), move_and_shoot(right,enemy_blaster, 3)",
-  "end_behavior": "loop"
-},
- {
-  "enemy": "attack_drone",
-  "start_frame": 540,
-  "x": 0,
-  "y": 100,
-  "script": "set_speed(60), move_and_shoot(right,enemy_blaster, 3)",
-  "end_behavior": "loop"
 }
   ]
 }

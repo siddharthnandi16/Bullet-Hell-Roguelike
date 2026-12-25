@@ -9,9 +9,9 @@
     {
       "difficulty": "easy",
       "wave_pool": "stage_01_pool",
-      "boss": "placeholder_boss",
-      "min_waves": 2,
-      "max_waves": 2,
+      "boss": "stage_01_boss",
+      "min_waves": 9,
+      "max_waves": 9,
       "requires_no_continue": false
     }
   ],

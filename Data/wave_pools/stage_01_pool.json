@@ -1,7 +1,68 @@
 {
   "id": "stage_01_pool",
   "entries": [
-    { "wave_id": "intro_1-1",   "weight": { "easy": 1, "hard": 1 } },
-    { "wave_id": "intro_1-2", "weight": { "easy": 1, "hard": 1 } }
+    {
+      "wave_id": "stage_01_intro_scouts",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "stage_01_intro_attack_drones",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "stage_01_intro_shrapnel_bombs",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "stage_01_intro_shotgunners",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "stage_01_line_fire",
+      "weight": {
+        "easy": 2,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "stage_01_curtain_elites",
+      "weight": {
+        "easy": 2,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "stage_01_aimed_fire",
+      "weight": {
+        "easy": 2,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "stage_01_crossfire_roost",
+      "weight": {
+        "easy": 2,
+        "hard": 2
+      }
+    },
+    {
+      "wave_id": "stage_01_feather_storm",
+      "weight": {
+        "easy": 2,
+        "hard": 2
+      }
+    }
   ]
 }

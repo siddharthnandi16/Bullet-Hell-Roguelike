@@ -1,0 +1,26 @@
+{
+  "id": "shotgunners",
+  "difficulty": 1,
+  "base_payout": 100,
+  "par_seconds": 10,
+  "timeout_frames": 900,
+  "tags": [],
+  "spawns": [
+   {
+  "enemy": "shotgun_drone",
+  "start_frame": 60,
+  "x": 200,
+  "y": 50,
+  "script": "set_speed(60), fire_pattern(cone_60_medium), wait(1), fire_pattern(cone_60_medium), wait(2)",
+  "end_behavior": "loop"
+},
+{
+  "enemy": "shotgun_drone",
+  "start_frame": 60,
+  "x": 150,
+  "y": 50,
+  "script": "set_speed(60), fire_pattern(cone_60_medium), wait(1), fire_pattern(cone_60_medium), wait(2)",
+  "end_behavior": "loop"
+}
+  ]
+}

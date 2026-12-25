@@ -1,0 +1,16 @@
+Difficulty 1:
+1. Intro to: Scout Drones, Attack Drones(also known as Rifle birds), Shrapnel Bombs, Shotgunners
+Difficulty 2:
+1. Line fire: Staggered formation, squad of attack drones using burst_fire
+2. Curtain: Elite drones introduced, staggered curtain of bullets(line pattern)
+3. Aimed fire: First instance of aiming, using aimed_burst
+Note: Elite drones should be used as ring shooters or line shooters where zoning the player is desired
+Difficulty 3:
+1. Crossfire Roost: Rifle birds enter in lanes from both sides, and shotgunners hold the centre and fire aimed cones. Shrapnel bombs detonate above the player's likely dodge position, so the player must clear the lanes and the bombs together. (patterns to use: cone_60_medium, cone_60_fast, shrapnel, aimed_burst)
+2. Feather Storm: Ring shooters fire medium-speed rings that expand and force the player into the gaps, while rifles fire straight lines through those gaps. Shrapnel bombs arrive late in the wave, when the player is boxed in (patterns to use: circle_burst, concentric_rings, shrapnel, aimed_burst, aimed_line, cone_60_slow)
+Boss (body enemy: Aircraft_Carrier)
+1. Non-spells: Curtain of lines
+2. Spell Card 1: Staggered grid of lines
+3. Spell Card 2: Concentric rings with aimed bursts
+
+General: Stage 1 should be short, fairly relaxed and be a good introduction to the game. Total runtime should not exceed 5 minutes(18000 frames).

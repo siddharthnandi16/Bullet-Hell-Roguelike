@@ -1,0 +1,34 @@
+{
+  "id": "stage_01_intro_attack_drones",
+  "difficulty": 1,
+  "base_payout": 100,
+  "par_seconds": 20,
+  "timeout_frames": 2400,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "attack_drone",
+      "start_frame": 60,
+      "x": 80,
+      "y": 40,
+      "script": "set_speed(50), move(down, 1), shoot(enemy_blaster), wait(1), shoot(enemy_blaster), wait(1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "attack_drone",
+      "start_frame": 150,
+      "x": 260,
+      "y": 40,
+      "script": "set_speed(50), move(down, 1), shoot(enemy_blaster), wait(1), shoot(enemy_blaster), wait(1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "attack_drone",
+      "start_frame": 240,
+      "x": 170,
+      "y": 40,
+      "script": "set_speed(50), move(down, 1), shoot(enemy_blaster), wait(1), shoot(enemy_blaster), wait(1)",
+      "end_behavior": "exit"
+    }
+  ]
+}

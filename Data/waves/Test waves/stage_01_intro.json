@@ -3,7 +3,7 @@
   "difficulty": 1,
   "base_payout": 100,
   "par_seconds": 10,
-  "timeout_frames": 900,
+  "timeout_frames": 600,
   "tags": [],
   "spawns": [
    {
@@ -33,14 +33,6 @@
  {
   "enemy": "scout_drone",
   "start_frame": 240,
-  "x": 0,
-  "y": 100,
-  "script": "set_speed(60), move(right, 3)",
-  "end_behavior": "loop"
-},
- {
-  "enemy": "scout_drone",
-  "start_frame": 300,
   "x": 0,
   "y": 100,
   "script": "set_speed(60), move(right, 3)",

@@ -1,0 +1,50 @@
+{
+  "id": "stage_01_line_fire",
+  "difficulty": 2,
+  "base_payout": 150,
+  "par_seconds": 25,
+  "timeout_frames": 2700,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "attack_drone",
+      "start_frame": 60,
+      "x": 30,
+      "y": 30,
+      "script": "set_speed(45), move(down, 1), fire_pattern(burst_fire), wait(1), fire_pattern(burst_fire), wait(1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "attack_drone",
+      "start_frame": 90,
+      "x": 100,
+      "y": 40,
+      "script": "set_speed(45), move(down, 1), fire_pattern(burst_fire), wait(1), fire_pattern(burst_fire), wait(1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "attack_drone",
+      "start_frame": 120,
+      "x": 170,
+      "y": 50,
+      "script": "set_speed(45), move(down, 1), fire_pattern(burst_fire), wait(1), fire_pattern(burst_fire), wait(1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "attack_drone",
+      "start_frame": 150,
+      "x": 240,
+      "y": 60,
+      "script": "set_speed(45), move(down, 1), fire_pattern(burst_fire), wait(1), fire_pattern(burst_fire), wait(1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "attack_drone",
+      "start_frame": 180,
+      "x": 310,
+      "y": 70,
+      "script": "set_speed(45), move(down, 1), fire_pattern(burst_fire), wait(1), fire_pattern(burst_fire), wait(1)",
+      "end_behavior": "exit"
+    }
+  ]
+}

@@ -389,12 +389,15 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
     EnemyPool& enemies = s.stage->enemies();
 
     // Patterns requested this frame start now. A request from an enemy that has since died is dropped.
-    for (const PatternStart& p : s.stage->pattern_starts()) {
-        if (!enemies.alive(p.owner)) {
-            continue;
-        }
-        s.patterns.start(*p.def, s.db, p.x, p.y, p.owner, p.rotation_deg);
+   for (const PatternStart& p : s.stage->pattern_starts()) {
+    if (!enemies.alive(p.owner)) {
+        fprintf(stderr, "drop %s: owner dead\n", p.def->id.c_str());
+        continue;
     }
+    bool ok = s.patterns.start(*p.def, s.db, p.x, p.y, p.owner, p.rotation_deg);
+    fprintf(stderr, "start %s ok=%d active=%zu failed=%zu\n",
+            p.def->id.c_str(), ok, s.patterns.active_count(), s.patterns.failed_starts());
+}
 
     // Shots become enemy bullets, then all bullets move.
     spawn_enemy_bullets(s.stage->shots(), s.db, s.enemy_tracker);
@@ -408,6 +411,8 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
 
     s.patterns.update(s.enemy_tracker,
                       [&enemies](EnemyHandle h) { return enemies.alive(h); });
+    //fprintf(stderr, "enemy bullets=%zu active=%zu\n",
+     //   s.enemy_tracker.size(), s.patterns.active_count());
 
     resolve_enemy_hits(s.enemy_tracker, s.player);
 }

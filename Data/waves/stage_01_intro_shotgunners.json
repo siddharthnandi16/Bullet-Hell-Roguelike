@@ -1,0 +1,26 @@
+{
+  "id": "stage_01_intro_shotgunners",
+  "difficulty": 1,
+  "base_payout": 100,
+  "par_seconds": 20,
+  "timeout_frames": 2400,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "shotgun_drone",
+      "start_frame": 60,
+      "x": 120,
+      "y": 30,
+      "script": "set_speed(30), move(down, 2), fire_pattern(cone_60_slow), wait(1), fire_pattern(cone_60_slow), wait(1), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "shotgun_drone",
+      "start_frame": 180,
+      "x": 240,
+      "y": 30,
+      "script": "set_speed(30), move(down, 2), fire_pattern(cone_60_slow), wait(1), fire_pattern(cone_60_slow), wait(1), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    }
+  ]
+}

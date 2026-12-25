@@ -37,7 +37,7 @@ private:
 class EnemyScriptRunner {
 public:
     EnemyScriptRunner(std::vector<std::unique_ptr<ScriptStep>> steps, EndBehavior end)
-        : steps_(std::move(steps)), loop_(end == EndBehavior::Loop) {}
+    : end_(end), steps_(std::move(steps)) {}
 
     void tick(ActionContext& actx, const ConditionContext& cond) {
     if (finished()) {
@@ -85,7 +85,6 @@ public:
 private:
     EndBehavior end_;
     std::vector<std::unique_ptr<ScriptStep>> steps_;
-    bool loop_;
     std::size_t index_ = 0;
     int frame_in_step_ = 0;
 };

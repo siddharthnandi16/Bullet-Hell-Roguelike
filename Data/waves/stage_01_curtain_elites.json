@@ -1,0 +1,34 @@
+{
+  "id": "stage_01_curtain_elites",
+  "difficulty": 2,
+  "base_payout": 150,
+  "par_seconds": 25,
+  "timeout_frames": 2700,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "elite_drone",
+      "start_frame": 60,
+      "x": 60,
+      "y": 30,
+      "script": "set_speed(30), move(down, 1.5), fire_pattern(line), wait(1), fire_pattern(line), wait(1), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "elite_drone",
+      "start_frame": 240,
+      "x": 190,
+      "y": 30,
+      "script": "set_speed(30), move(down, 1.5), fire_pattern(line), wait(1), fire_pattern(line), wait(1), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "elite_drone",
+      "start_frame": 420,
+      "x": 320,
+      "y": 30,
+      "script": "set_speed(30), move(down, 1.5), fire_pattern(line), wait(1), fire_pattern(line), wait(1), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    }
+  ]
+}

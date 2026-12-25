@@ -100,6 +100,30 @@
   "layers": [
     { "call": "ring(16count, 150speed, basic_pellet)" }
   ]
+},
+{
+  "id": "burst_fire",
+  "layers": [
+    { "call": "line(3count, 30length, 90angle_deg, basic_pellet)" }
+  ]
+},
+{
+  "id": "aimed_burst",
+  "layers": [
+    { "call": "line(3count, 30length, 0angle_deg, 0fire_deg, basic_pellet)" }
+  ]
+},
+{
+  "id": "aimed_burst_horizontal",
+  "layers": [
+    { "call": "line(3count, 30length, 90angle_deg, 0fire_deg, basic_pellet)" }
+  ]
+},
+{
+  "id": "aimed_line",
+  "layers": [
+    { "call": "line(9count, 90length, 0angle_deg, 0fire_deg, basic_pellet)" }
+  ]
 }
   ]
 }

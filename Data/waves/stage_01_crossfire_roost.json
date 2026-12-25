@@ -1,0 +1,90 @@
+{
+  "id": "stage_01_crossfire_roost",
+  "difficulty": 3,
+  "base_payout": 220,
+  "par_seconds": 30,
+  "timeout_frames": 3000,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "attack_drone",
+      "start_frame": 60,
+      "x": 0,
+      "y": 90,
+      "script": "set_speed(90), move_and_shoot(right, enemy_blaster, 3.5)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "attack_drone",
+      "start_frame": 90,
+      "x": 354,
+      "y": 130,
+      "script": "set_speed(90), move_and_shoot(left, enemy_blaster, 3.5)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "shotgun_drone",
+      "start_frame": 150,
+      "x": 177,
+      "y": 30,
+      "script": "set_speed(10), move(down, 1), fire_pattern(cone_60_medium), wait(1.5), fire_pattern(cone_60_medium), wait(1.5), fire_pattern(cone_60_medium), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "attack_drone",
+      "start_frame": 180,
+      "x": 0,
+      "y": 170,
+      "script": "set_speed(90), move_and_shoot(right, enemy_blaster, 3.5)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "attack_drone",
+      "start_frame": 210,
+      "x": 354,
+      "y": 210,
+      "script": "set_speed(90), move_and_shoot(left, enemy_blaster, 3.5)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "shotgun_drone",
+      "start_frame": 330,
+      "x": 177,
+      "y": 30,
+      "script": "set_speed(10), move(down, 1), fire_pattern(cone_60_medium), wait(1.5), fire_pattern(cone_60_medium), wait(1.5), fire_pattern(cone_60_medium), set_speed(60), move(down, 1)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "bomb_drone",
+      "start_frame": 420,
+      "x": 200,
+      "y": 30,
+      "script": "set_speed(50), move(down, 3), fire_pattern(shrapnel)",
+      "end_behavior": "self_destruct"
+    },
+    {
+      "enemy": "bomb_drone",
+      "start_frame": 480,
+      "x": 80,
+      "y": 30,
+      "script": "set_speed(50), move(down, 3), fire_pattern(shrapnel)",
+      "end_behavior": "self_destruct"
+    },
+    {
+      "enemy": "bomb_drone",
+      "start_frame": 570,
+      "x": 260,
+      "y": 30,
+      "script": "set_speed(50), move(down, 3), fire_pattern(shrapnel)",
+      "end_behavior": "self_destruct"
+    },
+    {
+      "enemy": "bomb_drone",
+      "start_frame": 660,
+      "x": 140,
+      "y": 30,
+      "script": "set_speed(50), move(down, 3), fire_pattern(shrapnel)",
+      "end_behavior": "self_destruct"
+    }
+  ]
+}
