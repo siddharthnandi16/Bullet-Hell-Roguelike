@@ -12,6 +12,7 @@
 #include "gameplay/play_state.h"
 #include "render/shop_render.h"
 #include "render/draw_results.h"
+#include "render/continue_render.h"
 
 #include <algorithm>
 #include <optional>
@@ -135,8 +136,12 @@ int main() {
                     input.moving_diagonally = dir.moving_diagonally;
                     input.slow_mode = dir.slow_mode;
                     input.fire_held = IsKeyDown(KEY_SPACE);
-
-                    update_stage(*play, input, dt);
+    if (play->dialog == Dialog::ConfirmContinue) {
+        continue_prompt_input(*play, IsKeyPressed(KEY_ENTER), IsKeyPressed(KEY_ESCAPE));
+    } else {
+        update_stage(*play, input, dt);
+    }
+    break;
                     break;
                 }
                 case RunStep::StageSelect:
@@ -180,6 +185,9 @@ int main() {
                     if (play->stage && !play->stage->wave_ended()) {
                         const EnemyPool& pool = play->boss ? play->boss_pool : play->stage->enemies();
                         draw_enemies(pool, layout);
+                    }
+                    if (play->dialog == Dialog::ConfirmContinue) {
+                 draw_continue_prompt(layout);
                     }
                     break;
                 case RunStep::StageSelect:

@@ -159,9 +159,9 @@ void finish_stage(PlayState& s) {
     }
 
     if (stage.is_final) {
-        // one_credit is true until the continue system exists, as agreed.
         // Practice is never a 1CC, so it always gets the bad ending.
-        s.ending = practice ? Ending::Bad : select_ending(*ending_source, /*one_credit=*/true);
+       s.ending = practice ? Ending::Bad
+                    : select_ending(*ending_source, !continued(s.run.continues()));
     }
 
     s.stage.reset();
@@ -198,6 +198,34 @@ void pay_boss_rewards(PlayState& s) {
     s.ledger.earn(current_boss_def(s).clear_bonus);
     pay_capture_bonus(s.ledger, s.pending_capture_bonus);
 }
+// Drops the stage in progress without a clear. Capture bonuses already earned are still paid.
+void abandon_stage(PlayState& s) {
+    pay_capture_bonus(s.ledger, s.pending_capture_bonus);
+    s.stage.reset();
+    s.plan.reset();
+    s.boss.reset();
+    s.boss_pool = EnemyPool{};
+    clear_bullets(s);
+}
+// Runs after any hit that may have taken the last life.
+// Returns true if this frame must stop here.
+bool handle_zero_lives(PlayState& s) {
+    if (s.player.get_current_lives() > 0) {
+        return false;
+    }
+    switch (on_zero_lives(s.mode)) {
+        case ZeroLivesAction::OfferContinue:
+            s.dialog = Dialog::ConfirmContinue;
+            return true;
+        case ZeroLivesAction::ReturnToStageSelect:
+            // Practice has no continue. Restore lives so the next stage starts full.
+            abandon_stage(s);
+            s.player.set_lives(s.db.tuning.max_lives);
+            open_stage_select(s);
+            return true;
+    }
+    return false;
+}
 
 void begin_boss(PlayState& s) {
     s.boss = start_boss(current_boss_def(s), s.db, s.boss_pool);
@@ -226,8 +254,11 @@ void update_boss(PlayState& s, double dt) {
     s.patterns.update(s.enemy_tracker,
                       [&pool](EnemyHandle h) { return pool.alive(h); });
 
-    if (resolve_enemy_hits(s.enemy_tracker, s.player)) {
+        if (resolve_enemy_hits(s.enemy_tracker, s.player)) {
         s.boss->note_life_lost();
+        if (handle_zero_lives(s)) {
+            return;   // paused for the prompt, or back to stage select in Practice
+        }
     }
 
     // Events are drained after this frame's damage, so a spell that ends
@@ -370,7 +401,27 @@ void update_shop(PlayState& s, const ShopKeys& keys) {
     }
 }
 
+void continue_prompt_input(PlayState& s, bool enter, bool escape) {
+    if (s.step != RunStep::Stage || s.dialog != Dialog::ConfirmContinue) {
+        return;
+    }
+
+    if (enter) {
+        // Resume in place: lives back to max, screen cleared once, run marked as continued.
+        const int lives = apply_continue(s.run.continues(), s.db.tuning.max_lives,
+                                         s.player_tracker, s.enemy_tracker, s.patterns);
+        s.player.set_lives(lives);
+        s.dialog = Dialog::None;
+    } else if (escape) {
+        s.dialog = Dialog::None;
+        s.step = RunStep::Over;   // main returns to the title and discards the run
+    }
+}
+
 void update_stage(PlayState& s, const PlayerInput& input, double dt) {
+      if (s.dialog == Dialog::ConfirmContinue) {
+        return;
+    }
     // Player: speed, movement, and firing.
     s.player.compute_current_speed(input.moving_diagonally, input.slow_mode);
     s.player.move(input.dx, input.dy, dt, 0.0, kPlayW, 0.0, kPlayH);
@@ -430,4 +481,5 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
      //   s.enemy_tracker.size(), s.patterns.active_count());
 
     resolve_enemy_hits(s.enemy_tracker, s.player);
+    handle_zero_lives(s);
 }

@@ -93,6 +93,7 @@ Recollection ~ Elemental storm: A fire spread of mixed bullet types, ion rain th
 
 Recollection ~ Song of Fury: Singer rings that change speed partway out, lure orbs that burst into circles, and a refrain line whose bullets change type mid-air.
 
+
 Phases
 
 Mimic: Copies one commander's attack at a time. The player learns each copy's style.

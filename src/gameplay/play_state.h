@@ -6,6 +6,7 @@
 #include "gameplay/boss.h"
 #include "gameplay/pattern_runtime.h"
 #include "gameplay/player.h"
+#include "gameplay/continues.h"
 #include "platform/shop_input.h"   // ShopScreenState, ShopKeys
 #include "run/post_stage.h"
 #include "run/run.h"
@@ -31,8 +32,11 @@ struct PlayerInput {
 // The others are placeholder screens.
 enum class RunStep { StageSelect, Stage, Results, Shop, Ending, Over };
 
-// The confirmation open on the stage select screen. None means the grid takes input.
-enum class Dialog { None, ConfirmReplay, ConfirmExit };
+
+// The confirmation open on the stage select screen or during a stage.
+// None means the grid (or the ship) takes input.
+enum class Dialog { None, ConfirmReplay, ConfirmExit, ConfirmContinue };
+
 
 // One playthrough, from the first stage to the ending. Created when a run or a practice session starts.
 //
@@ -90,6 +94,10 @@ void confirm(PlayState& s);
 
 // Runs one frame of gameplay. Called from main only while step == Stage.
 void update_stage(PlayState& s, const PlayerInput& input, double dt);
+
+// Handles the continue prompt for one frame. Called from main while step == Stage and
+// dialog == ConfirmContinue. Enter continues in place. Escape ends the run.
+void continue_prompt_input(PlayState& s, bool enter, bool escape);
 
 // Handles the stage select screen for one frame. Called from main only while
 // step == StageSelect. Do not also call confirm() on that step.
