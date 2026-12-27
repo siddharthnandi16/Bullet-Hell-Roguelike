@@ -32,10 +32,11 @@ struct PlayerInput {
 // The others are placeholder screens.
 enum class RunStep { StageSelect, Stage, Results, Shop, Ending, Over };
 
+enum class PauseOption { Resume, ReturnToTitle };
 
 // The confirmation open on the stage select screen or during a stage.
 // None means the grid (or the ship) takes input.
-enum class Dialog { None, ConfirmReplay, ConfirmExit, ConfirmContinue };
+enum class Dialog { None, ConfirmReplay, ConfirmExit, ConfirmContinue, PauseMenu };
 
 
 // One playthrough, from the first stage to the ending. Created when a run or a practice session starts.
@@ -85,6 +86,9 @@ struct PlayState {
     // Draw it with draw_shop(*s.shop, s.run, s.shop_screen, layout, palette).
     std::optional<Shop> shop;
     ShopScreenState shop_screen;
+    //Used by pause menu
+     bool paused = false;
+    PauseOption pause_option = PauseOption::Resume;
 };
 
 // Advances the screen the player is on. Enter does this on the placeholder screens

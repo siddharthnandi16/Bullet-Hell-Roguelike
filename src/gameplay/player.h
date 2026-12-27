@@ -51,6 +51,7 @@ void take_hit() {
     void set_lives(int lives){
         current_lives = lives;
     }
+    void raise_main_weapon_level(int amount);
     private:
     void fire(const WeaponDef& weapon, const BulletTypeDef& bullet, int level);
 double x_pos;

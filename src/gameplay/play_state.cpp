@@ -142,7 +142,13 @@ void sync_step(PlayState& s) {
 void finish_stage(PlayState& s) {
     const StageDef& stage = s.db.stages.at(s.stage_id);
     const bool practice = s.mode == SelectMode::Practice;
+    const bool replay = s.run.progression().is_replay(s.stage_id);
 
+s.run.on_stage_cleared(stage, s.difficulty);   // existing call
+
+if (s.mode == SelectMode::Run && !replay) {
+    s.player.raise_main_weapon_level(1);
+}
     std::optional<Difficulty> ending_source;
     if (stage.is_final && !practice) {
         // Read before the clear. on_stage_cleared overwrites the last cleared difficulty,
