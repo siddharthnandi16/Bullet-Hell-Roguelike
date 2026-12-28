@@ -4,6 +4,7 @@
 #include "gameplay/player.h"
 #include "economy/currency.h"
 #include "platform/shop_input.h"
+#include "economy/payout.h"
 
 #include <cstdio>
 #include <stdexcept>
@@ -50,7 +51,7 @@ void resolve_player_hits(BulletTracker& tracker, EnemyPool& enemies, double dt) 
 
 // Enemy bullets live in their own BulletTracker, so every bullet it holds can hit the player.
 // Returns true if the player was hit this frame.
-bool resolve_enemy_hits(BulletTracker& enemy_bullets, Player& player) {
+bool resolve_enemy_hits(BulletTracker& enemy_bullets, Player& player, int& lives_lost) {
     if (player.is_dead()) {
         return false;
     }
@@ -67,6 +68,7 @@ bool resolve_enemy_hits(BulletTracker& enemy_bullets, Player& player) {
 
     // Several bullets can hit in one frame, but the player loses only one life per frame.
     player.take_hit();
+    ++lives_lost;
     std::printf("[debug] player lost a life: %d remaining\n", player.get_current_lives());
     return true;
 }
@@ -260,7 +262,7 @@ void update_boss(PlayState& s, double dt) {
     s.patterns.update(s.enemy_tracker,
                       [&pool](EnemyHandle h) { return pool.alive(h); });
 
-        if (resolve_enemy_hits(s.enemy_tracker, s.player)) {
+        if (resolve_enemy_hits(s.enemy_tracker, s.player, s.lives_lost_this_wave)) {
         s.boss->note_life_lost();
         if (handle_zero_lives(s)) {
             return;   // paused for the prompt, or back to stage select in Practice
@@ -297,6 +299,20 @@ void update_boss(PlayState& s, double dt) {
 
 // Called once the wave has ended. Starts the boss, or finishes the stage.
 void advance_after_wave(PlayState& s) {
+        if (s.stage->wave_cleared()) {
+        const PayoutRules rules{
+            s.db.tuning.lives_penalty,
+            s.db.tuning.speed_floor_ratio,
+            s.db.tuning.multiplier_min,
+            s.db.tuning.multiplier_max,
+        };
+        pay_wave(s.ledger, s.stage->ended_wave(),
+                 s.stage->ended_wave_frames() / 60.0,
+                 s.lives_lost_this_wave, rules);
+    }
+      std::fprintf(stderr, "[debug] currency=%d score=%d\n",
+             s.ledger.currency(), s.ledger.score());
+    s.lives_lost_this_wave = 0;
     StageEvent ev = s.stage->next();
     if (ev.kind == StageEventKind::StartBoss) {
         begin_boss(s);
@@ -305,6 +321,7 @@ void advance_after_wave(PlayState& s) {
     if (ev.kind == StageEventKind::Complete) {
         finish_stage(s);
     }
+  ;
 }
 
 // Enter on the cursor frame. A blocked frame does nothing; the status box already shows why.
@@ -486,6 +503,6 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
     //fprintf(stderr, "enemy bullets=%zu active=%zu\n",
      //   s.enemy_tracker.size(), s.patterns.active_count());
 
-    resolve_enemy_hits(s.enemy_tracker, s.player);
+    resolve_enemy_hits(s.enemy_tracker, s.player, s.lives_lost_this_wave);
     handle_zero_lives(s);
 }

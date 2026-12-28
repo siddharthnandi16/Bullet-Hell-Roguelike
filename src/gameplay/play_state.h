@@ -89,6 +89,7 @@ struct PlayState {
     //Used by pause menu
      bool paused = false;
     PauseOption pause_option = PauseOption::Resume;
+    int lives_lost_this_wave = 0;
 };
 
 // Advances the screen the player is on. Enter does this on the placeholder screens
@@ -115,3 +116,5 @@ void stage_select_input(PlayState& s, std::optional<CursorMove> move, bool enter
 // keys from read_shop_keys(). When the shop finishes, the post-stage flow advances
 // to the next screen.
 void update_shop(PlayState& s, const ShopKeys& keys);
+
+

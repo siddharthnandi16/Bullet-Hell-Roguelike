@@ -36,6 +36,42 @@
           }
         ]
       }
-    }
+    },
+    {
+  "id": "web_orb",
+  "width": 4,
+  "height": 4,
+  "color": "web_silver",
+  "shape": "circle",
+  "base_speed": 40,
+  "damage": 1,
+  "tags": [],
+  "children": [],
+  "script": { "rules": [] }
+},
+{
+  "id": "acid_glob",
+  "width": 3,
+  "height": 4,
+  "color": "acid_green",
+  "shape": "ellipse",
+  "base_speed": 180,
+  "damage": 1,
+  "tags": [],
+  "children": [],
+  "script": { "rules": [] }
+},
+{
+  "id": "laser_bolt",
+  "width": 2,
+  "height": 12,
+  "color": "cyan",
+  "shape": "line",
+  "base_speed": 260,
+  "damage": 1,
+  "tags": [],
+  "children": [],
+  "script": { "rules": [] }
+}
   ]
 }

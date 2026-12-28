@@ -27,5 +27,8 @@
   "stage_line_hard": [255, 70, 70],
   "stage_line_easy": [70, 140, 255],
   "stage_status_fill": [10, 14, 30],
-  "stage_status_text": [200, 220, 255]
+  "stage_status_text": [200, 220, 255],
+  "web_silver": [200, 210, 220],
+"acid_green": [140, 255, 60],
+"cyan": [80, 220, 255]
 }

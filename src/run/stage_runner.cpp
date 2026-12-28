@@ -88,3 +88,14 @@ const EnemyPool& StageRunner::enemies() const {
 const StagePlan& StageRunner::plan() const {
     return plan_;
 }
+
+const WaveDef& StageRunner::ended_wave() const {
+    if (!current_)
+        throw std::logic_error("StageRunner::ended_wave: no wave has been started");
+    // next() increments next_wave_ when it starts a wave, so the current wave is at next_wave_ - 1.
+    return db_.waves.at(plan_.waves[next_wave_ - 1].wave_id);
+}
+
+int StageRunner::ended_wave_frames() const {
+    return current_ ? current_->wave_frame() : 0;
+}

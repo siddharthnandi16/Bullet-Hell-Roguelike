@@ -90,6 +90,45 @@
       "bomb_immune": false,
       "required_to_clear": true,
       "tags": []
-    }
+    },
+    {
+  "id": "webber",
+  "width": 36,
+  "height": 30,
+  "max_health": 10,
+  "weapons": [],
+  "glyph": ["w"],
+  "color": "web_silver",
+  "contact_damage": 1,
+  "bomb_immune": false,
+  "required_to_clear": true,
+  "tags": []
+},
+{
+  "id": "spitter",
+  "width": 30,
+  "height": 30,
+  "max_health": 5,
+  "weapons": ["spit_blaster"],
+  "glyph": ["s"],
+  "color": "acid_green",
+  "contact_damage": 1,
+  "bomb_immune": false,
+  "required_to_clear": true,
+  "tags": []
+},
+{
+  "id": "laser_spider",
+  "width": 24,
+  "height": 30,
+  "max_health": 4,
+  "weapons": ["laser_lance"],
+  "glyph": ["l"],
+  "color": "cyan",
+  "contact_damage": 1,
+  "bomb_immune": false,
+  "required_to_clear": true,
+  "tags": []
+}
   ]
 }
