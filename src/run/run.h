@@ -5,6 +5,7 @@
 #include "data/content_database.h"   // UpgradeDef, ContentDatabase, StageDef
 #include "run/progression.h"
 #include "economy/currency.h"
+#include "gameplay/continues.h"
 
 class Player;
 
@@ -40,8 +41,10 @@ public:
     Progression& progression() { return progression_; }
     const Progression& progression() const { return progression_; }
     const Ledger& ledger() const { return ledger_; }
-
+     const ContinueState& continues() const { return continues_; }
+    ContinueState& continues() { return continues_; }
 private:
+    ContinueState continues_;
     Player& player_;
     const ContentDatabase& db_;
      Ledger& ledger_;

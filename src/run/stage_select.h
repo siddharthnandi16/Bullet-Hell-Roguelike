@@ -52,6 +52,7 @@ struct StageSelectState {
 // Run: frames follow the progression. hard_locked applies the continue lock on top.
 // Pass nullopt for last_clear when nothing has been cleared, and in Practice.
 // Throws std::logic_error if the chain is broken or last_clear is not on it.
+//bool hard_locked is always false and should no longer be used
 StageSelectState build_stage_select(const ContentDatabase& db,
                                     const Progression& progression,
                                     SelectMode mode,

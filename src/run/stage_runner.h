@@ -49,7 +49,12 @@ public:
     const EnemyPool& enemies() const;
 
     const StagePlan& plan() const;
+    
+        // The wave that most recently started. Valid until next() is called again.
+    const WaveDef& ended_wave() const;
 
+    // Frames the most recent wave ran for. Valid until next() is called again.
+    int ended_wave_frames() const;
 private:
     StagePlan plan_;
     const ContentDatabase& db_;

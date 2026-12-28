@@ -124,6 +124,84 @@
   "layers": [
     { "call": "line(9count, 90length, 0angle_deg, 0fire_deg, basic_pellet)" }
   ]
+},
+{
+  "id": "web_circle_small_slow",
+  "layers": [
+    { "call": "ring(36count, 35speed, web_orb)", "repeat": 2, "interval_frames": 40 }
+  ]
+},
+{
+  "id": "web_circle_small_fast",
+  "layers": [
+    { "call": "ring(36count, 80speed, web_orb)", "repeat": 2, "interval_frames": 20 }
+  ]
+},
+{
+  "id": "web_circle_medium_slow",
+  "layers": [
+    { "call": "ring(36count, 35speed, web_orb)", "repeat": 5, "interval_frames": 40 }
+  ]
+},
+{
+  "id": "web_circle_medium_fast",
+  "layers": [
+    { "call": "ring(36count, 80speed, web_orb)", "repeat": 5, "interval_frames": 20 }
+  ]
+},
+{
+  "id": "web_circle_large_slow",
+  "layers": [
+    { "call": "ring(36count, 35speed, web_orb)", "repeat": 7, "interval_frames": 40 }
+  ]
+},
+{
+  "id": "web_circle_large_fast",
+  "layers": [
+    { "call": "ring(36count, 80speed, web_orb)", "repeat": 7, "interval_frames": 20 }
+  ]
+},
+{
+  "id": "web_square_small_slow",
+  "layers": [
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 3, "interval_frames": 20 },
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 2, "interval_frames": 20, "start_delay_frames": 10, "origin": { "offset_x": 12, "offset_y": 0 } }
+  ]
+},
+{
+  "id": "web_square_small_fast",
+  "layers": [
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 3, "interval_frames": 12 },
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 2, "interval_frames": 12, "start_delay_frames": 6, "origin": { "offset_x": 12, "offset_y": 0 } }
+  ]
+},
+{
+  "id": "web_square_medium_slow",
+  "layers": [
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 5, "interval_frames": 20 },
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 5, "interval_frames": 20, "start_delay_frames": 10, "origin": { "offset_x": 12, "offset_y": 0 } }
+  ]
+},
+{
+  "id": "web_square_medium_fast",
+  "layers": [
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 5, "interval_frames": 12 },
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 5, "interval_frames": 12, "start_delay_frames": 6, "origin": { "offset_x": 12, "offset_y": 0 } }
+  ]
+},
+{
+  "id": "web_square_large_slow",
+  "layers": [
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 8, "interval_frames": 20 },
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 7, "interval_frames": 20, "start_delay_frames": 10, "origin": { "offset_x": 12, "offset_y": 0 } }
+  ]
+},
+{
+  "id": "web_square_large_fast",
+  "layers": [
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 8, "interval_frames": 12 },
+    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 7, "interval_frames": 12, "start_delay_frames": 6, "origin": { "offset_x": 12, "offset_y": 0 } }
+  ]
 }
   ]
 }

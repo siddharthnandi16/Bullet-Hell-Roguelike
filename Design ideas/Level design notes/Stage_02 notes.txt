@@ -1,0 +1,4 @@
+1. Three enemy types: Webbers, Spitters, Laser-shooters
+2. Intro waves: 3 difficulty 1 waves where each enemy type is introduced. Easy, have one enemy type only
+3. Difficulty 2 waves
+3.1. 

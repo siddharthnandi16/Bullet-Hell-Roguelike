@@ -12,6 +12,8 @@
 #include "gameplay/play_state.h"
 #include "render/shop_render.h"
 #include "render/draw_results.h"
+#include "render/continue_render.h"
+#include "render/pause.h"
 
 #include <algorithm>
 #include <optional>
@@ -126,19 +128,41 @@ int main() {
         }
         } else if (play) {
             switch (play->step) {
-                case RunStep::Stage: {
-                    const Direction dir = read_direction();
+                case RunStep::Stage: 
+                {
+    if (play->dialog == Dialog::ConfirmContinue) {
+        continue_prompt_input(*play, IsKeyPressed(KEY_ENTER), IsKeyPressed(KEY_ESCAPE));
+    } else if (play->paused) {
+        if (IsKeyPressed(KEY_ESCAPE)) {
+            play->paused = false;
+        } else if (auto move = read_cursor_move();
+                   move && (*move == CursorMove::Up || *move == CursorMove::Down)) {
+            play->pause_option = play->pause_option == PauseOption::Resume
+                                     ? PauseOption::ReturnToTitle
+                                     : PauseOption::Resume;
+        } else if (IsKeyPressed(KEY_ENTER)) {
+            if (play->pause_option == PauseOption::ReturnToTitle) {
+                play->step = RunStep::Over;
+            }
+            play->paused = false;
+        }
+    } else if (IsKeyPressed(KEY_ESCAPE)) {
+        play->paused = true;
+        play->pause_option = PauseOption::Resume;
+    } else {
+        const Direction dir = read_direction();
 
-                    PlayerInput input;
-                    input.dx = dir.dx;
-                    input.dy = dir.dy;
-                    input.moving_diagonally = dir.moving_diagonally;
-                    input.slow_mode = dir.slow_mode;
-                    input.fire_held = IsKeyDown(KEY_SPACE);
+        PlayerInput input;
+        input.dx = dir.dx;
+        input.dy = dir.dy;
+        input.moving_diagonally = dir.moving_diagonally;
+        input.slow_mode = dir.slow_mode;
+        input.fire_held = IsKeyDown(KEY_SPACE);
 
-                    update_stage(*play, input, dt);
-                    break;
-                }
+        update_stage(*play, input, dt);
+    }
+    break;
+}
                 case RunStep::StageSelect:
                     stage_select_input(*play,
                                        read_cursor_move(),
@@ -181,6 +205,12 @@ int main() {
                         const EnemyPool& pool = play->boss ? play->boss_pool : play->stage->enemies();
                         draw_enemies(pool, layout);
                     }
+                    if (play->dialog == Dialog::ConfirmContinue) {
+                 draw_continue_prompt(layout);
+                    }
+                    if (play->paused) {
+    draw_pause_menu(layout, play->pause_option);
+}
                     break;
                 case RunStep::StageSelect:
                     DrawHudFrame(layout);

@@ -1,0 +1,95 @@
+# Continue System
+
+## Overview
+
+When the player's lives reach 0 during a run, the game pauses and asks whether to continue. Continuing restores lives to the maximum, clears the bullets on screen, and lets the stage resume where it stopped. Continues are unlimited. Using one has a single lasting effect: the final stage gives the bad ending instead of the secret ending.
+
+In Practice mode there is no prompt. At 0 lives the session returns to stage select with lives restored.
+
+## Player-facing behavior
+
+| Situation | Result |
+|---|---|
+| Lives reach 0 in Run mode | Game pauses. Prompt: "CONTINUE?" with Enter for yes and Escape for no |
+| Enter (yes) | Lives set to `max_lives`. Both bullet trackers and all pattern instances cleared. Stage resumes in place |
+| Escape (no) | Run ends and returns to the title |
+| Lives reach 0 in Practice mode | No prompt. The stage is abandoned, lives restored to `max_lives`, and the player returns to stage select |
+
+Nothing else changes on continue. Enemies, the boss, the wave, spell timers, score, currency, weapons and levels, bought upgrades, stage unlocks, and the cleared set are all kept.
+
+A continue does not block any stage. Hard frames stay selectable on stage select. A continue has no effect on stage access.
+
+A life lost during a boss spell blocks that spell's capture, as it always did. Continuing does not give a capture bonus for the spell that was interrupted.
+
+## Endings
+
+`finish_stage` passes `one_credit = !continued(run.continues())` to `select_ending`. Any run that used a continue therefore gets the bad ending, even if the final stage was played on hard after a clear on hard. A run with no continues follows the normal ending rules.
+
+## Architecture
+
+### Files
+
+| File | Role |
+|---|---|
+| `gameplay/continues.h/.cpp` | `ContinueState`, `ZeroLivesAction`, `on_zero_lives`, `apply_continue`, `continued`. No raylib |
+| `run/run.h/.cpp` | Owns `ContinueState continues_`. Exposes `continues()` in const and non-const forms |
+| `gameplay/play_state.h/.cpp` | `Dialog::ConfirmContinue`, `handle_zero_lives`, `abandon_stage`, the freeze in `update_stage`, `continue_prompt_input` |
+| `gameplay/player.h/.cpp` | `set_lives(int)`, and `take_hit` clamps at 0 |
+| `render/continue_render.h/.cpp` | `draw_continue_prompt(layout)`. Draws only |
+| `main.cpp` | Routes Enter and Escape to `continue_prompt_input` while the prompt is open. Draws the prompt last in the Stage branch |
+
+### ContinueState
+
+```cpp
+struct ContinueState {
+    bool used = false;   // true once any continue has been taken in this run
+};
+```
+
+This is the only state the continue system keeps. It is run-wide and stored in `Run`.
+
+### Module functions
+
+- **`on_zero_lives(mode)`** returns `OfferContinue` in Run mode and `ReturnToStageSelect` in Practice mode. It has no side effects.
+- **`apply_continue(state, max_lives, player_tracker, enemy_tracker, patterns)`** sets `state.used = true`, clears both bullet trackers and the pattern runtime, and returns `max_lives`. It throws `std::invalid_argument` if `max_lives` is not positive. The caller sets the player's lives to the returned value.
+- **`continued(state)`** returns `state.used`. It is read only by `finish_stage`.
+
+### Flow in PlayState
+
+1. A damage path reduces lives. Currently this is enemy bullets (`resolve_enemy_hits`) in both `update_stage` and `update_boss`.
+2. `handle_zero_lives(s)` runs. If lives are above 0 it does nothing. Otherwise:
+   - **Run:** opens `Dialog::ConfirmContinue`. Returns true, so the caller stops the frame.
+   - **Practice:** calls `abandon_stage`, restores lives to `max_lives`, and opens stage select.
+3. While `dialog == ConfirmContinue`, `update_stage` returns at the top of the function. Nothing moves, fires, ticks, or updates.
+4. `main` routes Enter and Escape to `continue_prompt_input`:
+   - **Enter:** calls `apply_continue`, sets the player's lives to the returned value, and closes the dialog.
+   - **Escape:** closes the dialog and sets `step = Over`.
+
+### abandon_stage
+
+Used only by the Practice branch. It pays any pending capture bonuses, releases the stage, plan, boss, and boss pool, and clears the bullets. It does not record a clear and does not touch progression.
+
+### Draw order
+
+In the Stage branch of `main`, `draw_continue_prompt` must be the last draw call. Earlier draws can cover it. This was the ordering problem found during testing.
+
+The prompt dims only `layout.play`, so the HUD is not covered.
+
+## Integration rules
+
+- Every code path that reduces the player's lives must call `handle_zero_lives` afterward. Calling it once per frame after all damage sources is sufficient.
+- `update_stage` must return early while the prompt is open. Nothing that changes game state may run during the prompt.
+- Anything added later that reads continue state must use `continued()`. Stage select does not read it.
+
+## Save format
+
+`run.continues().used` must be written to the run record, and restored on load. Without it, a resumed run would give the secret ending after a continue. This field is needed in the save format from the start. Suspend is not built yet, so the write path is not written.
+
+## Known gaps and TBA
+
+- **Contact damage** from enemy bodies and the boss body is not built. When it is, each path must call `handle_zero_lives` after reducing lives. (Recorded in project notes.)
+- **Save and load** of `continues.used` is not written. Suspend does not exist yet.
+- **`continues` in `tuning.json`** is no longer read. It still needs removing from the data and the loader.
+- **Stage select docs** still describe the "Continue used this run" lock. The status table in `Stage_System_Technical_Reference.md` must be updated to match the current behavior.
+- **Tests** are not written. Planned coverage: zero lives in Run and Practice, yes and no answers, the screen clear, preserved state after continue, the capture block during a spell, the final ending after a continue, and hard frames staying selectable.
+- **Debug output** in `update_stage` (the pattern-start `fprintf`) and `resolve_enemy_hits` (the life-lost `printf`) should be removed before release.

@@ -139,3 +139,10 @@ void Player::add_upgrade(const UpgradeDef& upgrade, const ContentDatabase& db) {
         }
     }
 }
+
+void Player::raise_main_weapon_level(int amount) {
+    if (weapons_.empty() || amount <= 0) return;    
+    WeaponSlot& main = weapons_.front();              // main weapon = the starting slot
+    const int max_level = static_cast<int>(main.def->levels.size());
+    main.level = std::min(main.level + amount, max_level);
+}
