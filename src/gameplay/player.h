@@ -27,7 +27,7 @@ class Player{
     void add_upgrade(const UpgradeDef& upgrade, const ContentDatabase& db);
 
     // Call once per frame. Every weapon whose cooldown is ready fires.
-    void update_shooting(bool fire_held);
+    void update_shooting(bool fire_held, BulletWorld& world);
 
     void set_aim(double deg) { aim_deg_ = deg; }
 void move(double dx, double dy, double dt, double min_x, double max_x, double min_y, double max_y);
@@ -53,7 +53,8 @@ void take_hit() {
     }
     void raise_main_weapon_level(int amount);
     private:
-    void fire(const WeaponDef& weapon, const BulletTypeDef& bullet, int level);
+    void fire(const WeaponDef& weapon, const BulletTypeDef& bullet, int level,
+                  BulletWorld& world);
 double x_pos;
 double y_pos;
 std::string id_;

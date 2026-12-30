@@ -13,4 +13,5 @@ std::size_t spawn_pattern_bullets(BulletTracker& tracker,
                                   const std::vector<SpawnRequest>& requests,
                                   double origin_x,
                                   double origin_y,
-                                  const BulletTypeDef& type);
+                                  const BulletTypeDef& type,
+                                  BulletWorld& world);

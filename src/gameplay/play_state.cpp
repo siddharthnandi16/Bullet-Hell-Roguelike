@@ -1,5 +1,6 @@
 #include "play_state.h"
 #include "enemy_fire.h"
+#include "gameplay/bullets.h"
 #include "render/layout.h"
 #include "gameplay/player.h"
 #include "economy/currency.h"
@@ -71,6 +72,25 @@ bool resolve_enemy_hits(BulletTracker& enemy_bullets, Player& player, int& lives
     ++lives_lost;
     std::printf("[debug] player lost a life: %d remaining\n", player.get_current_lives());
     return true;
+}
+
+// Centres of the living enemies, for player bullets that home on them.
+// Uses the same top-left assumption as resolve_player_hits.
+void collect_enemy_points(const EnemyPool& enemies, std::vector<Point>& out) {
+    out.clear();
+    for (const Enemy& e : enemies) {
+        out.push_back(Point{ e.x() + e.width() / 2.0, e.y() + e.height() / 2.0 });
+    }
+}
+
+// The world a bullet update sees this frame. Enemy bullets pass nullptr for enemy_points.
+BulletWorld make_world(PlayState& s, const std::vector<Point>* enemy_points) {
+    BulletWorld w;
+    w.player_x = s.player.x();
+    w.player_y = s.player.y();
+    w.enemies = enemy_points;
+    w.rng = &s.rng;
+    return w;
 }
 
 // Starts a stage visit. Returns false if the variant is missing or the run refuses the start.
@@ -251,15 +271,19 @@ void update_boss(PlayState& s, double dt) {
 
     std::vector<WeaponShot> shots;
     s.boss->tick(frame, shots);
-    spawn_enemy_bullets(shots, s.db, s.enemy_tracker);
 
-    s.player_tracker.update(dt);
-    s.enemy_tracker.update(dt);
+    std::vector<Point> enemy_points;
+    collect_enemy_points(pool, enemy_points);
+    BulletWorld enemy_world = make_world(s, nullptr);
+    spawn_enemy_bullets(shots, s.db, s.enemy_tracker, enemy_world);
+
+    s.player_tracker.update(dt, make_world(s, &enemy_points));
+    s.enemy_tracker.update(dt, enemy_world);
 
     resolve_player_hits(s.player_tracker, pool, dt);
     pool.sweep_dead();
 
-    s.patterns.update(s.enemy_tracker,
+    s.patterns.update(s.enemy_tracker, enemy_world,
                       [&pool](EnemyHandle h) { return pool.alive(h); });
 
         if (resolve_enemy_hits(s.enemy_tracker, s.player, s.lives_lost_this_wave)) {
@@ -442,13 +466,22 @@ void continue_prompt_input(PlayState& s, bool enter, bool escape) {
 }
 
 void update_stage(PlayState& s, const PlayerInput& input, double dt) {
-      if (s.dialog == Dialog::ConfirmContinue) {
+    if (s.dialog == Dialog::ConfirmContinue) {
         return;
     }
     // Player: speed, movement, and firing.
     s.player.compute_current_speed(input.moving_diagonally, input.slow_mode);
     s.player.move(input.dx, input.dy, dt, 0.0, kPlayW, 0.0, kPlayH);
-    s.player.update_shooting(input.fire_held);
+
+    // Homing bullets see enemy positions as they stand at the start of this frame.
+    std::vector<Point> enemy_points;
+    if (s.boss) {
+        collect_enemy_points(s.boss_pool, enemy_points);
+    } else if (!s.stage->wave_ended()) {
+        collect_enemy_points(s.stage->enemies(), enemy_points);
+    }
+    BulletWorld player_world = make_world(s, &enemy_points);
+    s.player.update_shooting(input.fire_held, player_world);
 
     if (s.boss) {
         update_boss(s, dt);
@@ -478,31 +511,29 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
     EnemyPool& enemies = s.stage->enemies();
 
     // Patterns requested this frame start now. A request from an enemy that has since died is dropped.
-   for (const PatternStart& p : s.stage->pattern_starts()) {
-    if (!enemies.alive(p.owner)) {
-        fprintf(stderr, "drop %s: owner dead\n", p.def->id.c_str());
-        continue;
+    for (const PatternStart& p : s.stage->pattern_starts()) {
+        if (!enemies.alive(p.owner)) {
+            fprintf(stderr, "drop %s: owner dead\n", p.def->id.c_str());
+            continue;
+        }
+        bool ok = s.patterns.start(*p.def, s.db, p.x, p.y, p.owner, p.rotation_deg);
+        fprintf(stderr, "start %s ok=%d active=%zu failed=%zu\n",
+                p.def->id.c_str(), ok, s.patterns.active_count(), s.patterns.failed_starts());
     }
-    bool ok = s.patterns.start(*p.def, s.db, p.x, p.y, p.owner, p.rotation_deg);
-    fprintf(stderr, "start %s ok=%d active=%zu failed=%zu\n",
-            p.def->id.c_str(), ok, s.patterns.active_count(), s.patterns.failed_starts());
-}
 
     // Shots become enemy bullets, then all bullets move.
-    spawn_enemy_bullets(s.stage->shots(), s.db, s.enemy_tracker);
-    s.player_tracker.update(dt);
-    s.enemy_tracker.update(dt);
+    BulletWorld enemy_world = make_world(s, nullptr);
+    spawn_enemy_bullets(s.stage->shots(), s.db, s.enemy_tracker, enemy_world);
+    s.player_tracker.update(dt, make_world(s, &enemy_points));
+    s.enemy_tracker.update(dt, enemy_world);
 
     // Player bullets can kill enemies. Remove the dead before patterns update,
     // so a pattern whose owner died this frame stops now.
     resolve_player_hits(s.player_tracker, enemies, dt);
     enemies.sweep_dead();
 
-    s.patterns.update(s.enemy_tracker,
+    s.patterns.update(s.enemy_tracker, enemy_world,
                       [&enemies](EnemyHandle h) { return enemies.alive(h); });
-    //fprintf(stderr, "enemy bullets=%zu active=%zu\n",
-     //   s.enemy_tracker.size(), s.patterns.active_count());
-
     resolve_enemy_hits(s.enemy_tracker, s.player, s.lives_lost_this_wave);
     handle_zero_lives(s);
 }

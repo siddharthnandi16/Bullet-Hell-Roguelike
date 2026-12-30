@@ -119,6 +119,28 @@ std::map<std::string, Rgba> parse_palette(const JsonNode& n) {
     return out;
 }
 
+const std::set<std::string>& known_bullet_tags() {
+    static const std::set<std::string> tags;   // empty until tag behaviours are implemented
+    return tags;
+}
+
+std::vector<BulletTag> parse_bullet_tags(const JsonNode& n) {
+    std::vector<BulletTag> out;
+    if (!n.has("tags")) return out;
+    for (const JsonNode& t : n.get_array("tags")) {
+        BulletTag tag;
+        tag.name = t.get_string("name");
+        ensure(known_bullet_tags().count(tag.name) > 0, t,
+               "unknown bullet tag '" + tag.name + "'");
+        for (const auto& [key, value] : t.members()) {
+            if (key == "name") continue;
+            tag.params[key] = value.as_number();
+        }
+        out.push_back(std::move(tag));
+    }
+    return out;
+}
+
 BulletTypeDef parse_bullet_type(const JsonNode& n, const ContentDatabase& db) {
     n.require_only({"id", "width", "height", "base_speed", "damage",
                     "color", "tags", "children", "script", "shape"});
@@ -134,7 +156,7 @@ BulletTypeDef parse_bullet_type(const JsonNode& n, const ContentDatabase& db) {
     b.color = n.get_string("color");
     require_ref(db.palette, n, b.color, "palette color");
     b.shape = n.get_string("shape");
-    b.tags = optional_strings(n, "tags");
+    b.tags = parse_bullet_tags(n);
     b.children = optional_strings(n, "children");
     b.script_json = n.get_raw("script");
     return b;
@@ -742,12 +764,38 @@ void check_progression(const std::map<std::string, StageDef>& stages) {
     }
 }
 
-void check_bullet_children(const ContentDatabase& db) {
-    for (const auto& [id, bullet] : db.bullet_types)
-        for (const std::string& child : bullet.children)
-            if (!db.bullet_types.count(child))
+// Fills child_types from the child names. Pointers into db.bullet_types stay valid,
+// because std::map nodes do not move and the database is returned by move.
+void resolve_bullet_children(ContentDatabase& db) {
+    for (auto& [id, bullet] : db.bullet_types) {
+        bullet.child_types.clear();
+        for (const std::string& child : bullet.children) {
+            auto it = db.bullet_types.find(child);
+            if (it == db.bullet_types.end())
                 throw DataError("bullet_types.json: bullet '" + id +
                                 "' has unknown child '" + child + "'");
+            bullet.child_types.push_back(&it->second);
+        }
+    }
+}
+
+// Depth-first walk over the child graph. 0 = unseen, 1 = on the current walk, 2 = finished.
+void check_child_cycles(const std::string& id, const std::map<std::string, BulletTypeDef>& types,
+                        std::map<std::string, int>& state) {
+    int& s = state[id];
+    if (s == 2) return;
+    if (s == 1)
+        throw DataError("bullet_types.json: bullet '" + id + "' is part of a child cycle");
+    s = 1;
+    for (const BulletTypeDef* child : types.at(id).child_types)
+        check_child_cycles(child->id, types, state);
+    state[id] = 2;
+}
+
+void check_bullet_children(const ContentDatabase& db) {
+    std::map<std::string, int> state;
+    for (const auto& [id, bullet] : db.bullet_types)
+        check_child_cycles(id, db.bullet_types, state);
 }
 
 // Must match the shapes handled in draw_shape (bullet_render.cpp).
@@ -816,6 +864,7 @@ ContentDatabase load_content_database(const std::string& dir) {
     load_table(dir + "/bullet_types.json", "bullets", db.bullet_types,
                [&](const JsonNode& n) { return parse_bullet_type(n, db); });
     validate_bullet_shapes(db.bullet_types);
+    resolve_bullet_children(db);
     check_bullet_children(db);
 
     load_table(dir + "/weapons.json", "weapons", db.weapons,

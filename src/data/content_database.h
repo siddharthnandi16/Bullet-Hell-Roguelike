@@ -71,6 +71,13 @@ struct WaveDef {
     std::vector<SpawnDef> spawns;
 };
 
+// A tag written in JSON as { "name": "timeout", "frames": 240 }.
+// Every key other than "name" is a numeric parameter.
+struct BulletTag {
+    std::string name;
+    std::map<std::string, double> params;
+};
+
 struct BulletTypeDef {
     std::string id;
     int width = 0;
@@ -78,10 +85,12 @@ struct BulletTypeDef {
     double base_speed = 0.0;
     int damage = 0;
     std::vector<std::string> glyph;
-    BulletTypeDef* type;
-    std::vector<std::string> tags;
-    std::vector<std::string> children;
-    std::string script_json;  // parsed later by the behavior loader
+    BulletTypeDef* type;                      // not read by the loader; remove once confirmed unused
+    std::vector<BulletTag> tags;
+    std::vector<std::string> children;        // names, as written in JSON
+    std::vector<const BulletTypeDef*> child_types;  // resolved from children after all types load
+    int max_generation = 4;                   // a bullet at this generation spawns no children
+    std::string script_json;                  // parsed later by the behavior loader
     std::string color;
     std::string shape;
 };

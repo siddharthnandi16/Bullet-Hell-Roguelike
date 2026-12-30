@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "gameplay/pattern_spawn.h"
+#include "bullets.h"
 
 namespace {
 
@@ -48,7 +49,8 @@ void rotate_requests(std::vector<SpawnRequest>& requests, double c, double s) {
 // ox, oy is the world position of the parent, including the pattern origin.
 // scratch is reused across calls to avoid an allocation per primitive.
 void emit_nodes(const std::vector<EmitNode>& nodes, int frame, double ox, double oy,
-                double rc, double rs, BulletTracker& tracker, std::vector<SpawnRequest>& scratch) {
+                double rc, double rs, BulletTracker& tracker, BulletWorld& world,
+                std::vector<SpawnRequest>& scratch) {
     for (const EmitNode& node : nodes) {
         const PatternLayer& layer = *node.layer;
 
@@ -69,10 +71,10 @@ void emit_nodes(const std::vector<EmitNode>& nodes, int frame, double ox, double
                 node.prim->emit(*node.params, local, scratch);
                 if (!scratch.empty()) {
                     rotate_requests(scratch, rc, rs);
-                    spawn_pattern_bullets(tracker, scratch, lx, ly, *node.bullet_type);
+                    spawn_pattern_bullets(tracker, scratch, lx, ly, *node.bullet_type, world);
                 }
             } else {
-                emit_nodes(node.children, local, lx, ly, rc, rs, tracker, scratch);
+                emit_nodes(node.children, local, lx, ly, rc, rs, tracker, world, scratch);
             }
         }
     }
@@ -108,7 +110,7 @@ bool PatternRuntime::start(const PatternDef& def, const ContentDatabase& db,
     return true;
 }
 
-void PatternRuntime::update(BulletTracker& tracker,
+void PatternRuntime::update(BulletTracker& tracker, BulletWorld& world,
                             const std::function<bool(EnemyHandle)>& owner_alive) {
     std::vector<SpawnRequest> scratch;
 
@@ -122,7 +124,7 @@ void PatternRuntime::update(BulletTracker& tracker,
         }
 
         emit_nodes(inst.layers, inst.frame, inst.x, inst.y,
-                   inst.rot_cos, inst.rot_sin, tracker, scratch);
+                   inst.rot_cos, inst.rot_sin, tracker, world, scratch);
         ++inst.frame;
         ++i;
     }

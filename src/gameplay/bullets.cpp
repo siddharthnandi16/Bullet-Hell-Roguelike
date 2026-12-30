@@ -6,11 +6,51 @@
 namespace {
 constexpr double PI = 3.14159265358979;
 constexpr double DEG2RAD = PI / 180.0;
+constexpr double RAD2DEG = 180.0 / PI;
 // Largest distance, in logic units, between test samples of a swept hit.
 // It must stay below the smallest expanded radius, or a fast pass can slip between samples.
 constexpr double kSweepStepUnits = 2.0;
 constexpr int kMaxSweepSteps = 32;
+
+// Runs once when a bullet is created. The loader rejects every tag name for now,
+// so the type's tag list is always empty and this does nothing yet.
+void apply_spawn_tags(RectBullet& b, const BulletTypeDef& type, BulletWorld& world) {
+    (void)b;
+    (void)type;
+    (void)world;
+}
+
+// Runs once per tracker update, before the bullet moves. Same status as above.
+void apply_update_tags(RectBullet& b, const BulletTypeDef& type, const BulletWorld& world) {
+    (void)b;
+    (void)type;
+    (void)world;
+}
 } // namespace
+
+void set_velocity(RectBullet& b, double vx, double vy) {
+    b.vx = vx;
+    b.vy = vy;
+    b.angle_deg = std::atan2(vy, vx) * RAD2DEG;
+}
+
+RectBullet make_bullet(const BulletTypeDef& type, double x, double y,
+                       double vx, double vy, BulletWorld& world, int generation) {
+    RectBullet b{};
+    b.x = x;
+    b.y = y;
+    b.length = type.height;   // same convention as the existing spawn code
+    b.width = type.width;
+    b.bullet_type = &type;
+    b.age_frames = 0;
+    b.registers[0] = 0.0;
+    b.registers[1] = 0.0;
+    b.generation = generation;
+    set_velocity(b, vx, vy);
+    apply_spawn_tags(b, type, world);
+    return b;
+}
+
 bool circle_hits_rect(const Circle& c, const RectBullet& b) {
     // Move the circle centre into the bullet's frame.
     // u runs along the direction of travel, v across it.
@@ -30,6 +70,7 @@ bool circle_hits_rect(const Circle& c, const RectBullet& b) {
     double ey = v - cv;
     return ex * ex + ey * ey <= c.r * c.r;
 }
+
 bool BulletTracker::add(const RectBullet& b) {
     if (bullets_.size() >= cap_) {
         ++failed_spawns_;
@@ -43,15 +84,18 @@ BulletTracker::BulletTracker(std::size_t max_bullets, double play_w, double play
     : cap_(max_bullets), play_w_(play_w), play_h_(play_h) {
     bullets_.reserve(max_bullets);
 }
+
 bool BulletTracker::off_screen(const RectBullet& b) const {
     double m = std::max(b.length, b.width);
     return b.x < -m || b.x > play_w_ + m ||
            b.y < -m || b.y > play_h_ + m;
 }
 
-void BulletTracker::update(double dt) {
+void BulletTracker::update(double dt, const BulletWorld& world) {
     for (std::size_t i = 0; i < bullets_.size();) {
         RectBullet& b = bullets_[i];
+        ++b.age_frames;
+        apply_update_tags(b, *b.bullet_type, world);
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         if (off_screen(b)) {
@@ -61,6 +105,7 @@ void BulletTracker::update(double dt) {
         }
     }
 }
+
 void BulletTracker::remove_at(std::size_t i) {
     bullets_[i] = bullets_.back();
     bullets_.pop_back();

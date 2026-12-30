@@ -44,8 +44,8 @@ public:
     //   - if its owner is no longer alive, or its duration has passed, it is removed
     //     (bullets it already fired stay on screen);
     //   - otherwise its spawns for this frame are added to tracker.
-    void update(BulletTracker& tracker,
-                const std::function<bool(EnemyHandle)>& owner_alive);
+  void update(BulletTracker& tracker, BulletWorld& world,
+                            const std::function<bool(EnemyHandle)>& owner_alive);
 
     std::size_t active_count() const { return instances_.size(); }
     std::size_t failed_starts() const { return failed_starts_; }
