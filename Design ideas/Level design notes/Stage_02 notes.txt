@@ -1,4 +1,49 @@
-1. Three enemy types: Webbers, Spitters, Laser-shooters
-2. Intro waves: 3 difficulty 1 waves where each enemy type is introduced. 
-3. Difficulty 2 waves
-3.1.
+1. Three enemy types: Webbers, Spitters, Laser-shooters, Shields
+1.1. Webbers: Fires complex web-like patterns(lots of ring_bursts, semicircles and/or lines)
+1.2 Spitters: Fired aimed acid-glob attacks(short, wide bullets, slow moving)
+1.3 Laser-shooters: Fires fast aimed lasers(long bullets)
+1.4 Shields: No attacks, high HP
+2. Enemies will attack in tight formations. (Webbers at the back, other enemy types in front)
+3. Theme of stage: Webbers use complex patterns to zone the player while aimed attackers(Spitters and Lasers)
+force them to keep moving. Designed to be beaten using streaming(slow horizontal movement to bait aimed attacks).
+Secondary goal: Teach players to minimise their movement.
+4. Length: Around 6 mins of real time, short and simple with no gimmicks
+Total waves per run: 15. Size of wave pool: 20
+5. High enemy density, enemies group up in clusters. No trickling enemies that can be taken out piecemeal.
+6. Difficulty 1 waves: One enemy type each, low threat intro (no Shields)
+Quantity: 5
+7. Difficulty 2 waves: Contains Webbers + 1 other enemy type. Should pose a serious threat to careless players.
+Intended to teach streaming and the importance of focus-firing threatening enemy types.
+Quantity: 10
+Examples
+2 Webbers firing concentric rings guarded by a line of 8 Spitters, all spawn in at once
+3 Webbers firing staggered horizontal lines, 3 Lasers firing fast aimed attacks
+2 Webbers firing 3 overlapping semicircles while shielded by Webbers
+8. Difficulty 3 waves: Long(30-60s each) and complex, a serious threat to all players. Mixes 3+ enemy types per wave.
+Complex and unique patterns used which are themed after spider-webs.
+Quantity: 5
+8.1
+8.2
+8.3
+8.4
+8.5
+9. Boss: Arachne the Spider Queen. Combines the abilities of Webbers, Spitters and Laser-shooters. Has 3 spell cards, each one combines the abilities of 
+2 other enemies faced so far
+Each non spell uses one type of attack.
+1st spell card: Fast concentric rings + aimed acid glob attacks
+2nd spell card: Slow "maze" consisting of horizontal and vertical lines mixed with fast aimed lasers
+3rd spell card: Two staggered semi-circles that overlap with each other, one fast and the other slow. Very high bullet density, forcing the player to keep "tap-dodging" to stay safe
+
+
+
+
+
+
+
+
+
+
+
+
+
+
