@@ -1,0 +1,19 @@
+{
+  "id": "s2_intro_webbers_lines",
+  "difficulty": 1,
+  "base_payout": 100,
+  "par_seconds": 15.0,
+  "timeout_frames": 1200,
+  "tags": [],
+  "spawns": [
+    { "enemy": "webber", "start_frame": 60, "x": 80, "y": 80,
+      "script": "set_speed(15), fire_pattern(line), wait(2), move(right, 1), fire_pattern(semicircle), wait(2), move(left, 1)",
+      "end_behavior": "loop" },
+    { "enemy": "webber", "start_frame": 60, "x": 192, "y": 80,
+      "script": "set_speed(15), fire_pattern(semicircle), wait(2), move(left, 1), fire_pattern(line), wait(2), move(right, 1)",
+      "end_behavior": "loop" },
+    { "enemy": "webber", "start_frame": 60, "x": 304, "y": 80,
+      "script": "set_speed(15), fire_pattern(line), wait(2), move(left, 1), fire_pattern(semicircle), wait(2), move(right, 1)",
+      "end_behavior": "loop" }
+  ]
+}

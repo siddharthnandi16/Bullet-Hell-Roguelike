@@ -1,0 +1,16 @@
+{
+  "id": "s2_intro_lasers",
+  "difficulty": 1,
+  "base_payout": 100,
+  "par_seconds": 15.0,
+  "timeout_frames": 1200,
+  "tags": [],
+  "spawns": [
+    { "enemy": "laser_spider", "start_frame": 60, "x": 120, "y": 90,
+      "script": "set_speed(20), wait(1), shoot_aimed(laser_lance), wait(1.5), move(right, 1), shoot_aimed(laser_lance), wait(1.5), move(left, 1)",
+      "end_behavior": "loop" },
+    { "enemy": "laser_spider", "start_frame": 60, "x": 264, "y": 90,
+      "script": "set_speed(20), wait(1), shoot_aimed(laser_lance), wait(1.5), move(left, 1), shoot_aimed(laser_lance), wait(1.5), move(right, 1)",
+      "end_behavior": "loop" }
+  ]
+}

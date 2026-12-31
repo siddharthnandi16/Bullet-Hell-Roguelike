@@ -1,0 +1,20 @@
+{
+  "id": "s2_cradle",
+  "difficulty": 2,
+  "base_payout": 200,
+  "par_seconds": 20.0,
+  "timeout_frames": 1800,
+  "tags": [],
+  "spawns": [
+    { "enemy": "webber", "start_frame": 60, "x": 100, "y": 60,
+      "script": "fire_pattern(cone_60_medium), wait(2)", "end_behavior": "loop" },
+    { "enemy": "webber", "start_frame": 60, "x": 192, "y": 60,
+      "script": "fire_pattern(cone_60_medium), wait(2)", "end_behavior": "loop" },
+    { "enemy": "webber", "start_frame": 60, "x": 284, "y": 60,
+      "script": "fire_pattern(cone_60_medium), wait(2)", "end_behavior": "loop" },
+    { "enemy": "shield_spider", "start_frame": 60, "x": 140, "y": 120,
+      "script": "set_speed(8), move(left, 1), move(right, 1)", "end_behavior": "loop" },
+    { "enemy": "shield_spider", "start_frame": 60, "x": 244, "y": 120,
+      "script": "set_speed(8), move(right, 1), move(left, 1)", "end_behavior": "loop" }
+  ]
+}

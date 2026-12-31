@@ -1,0 +1,66 @@
+{
+  "id": "s3_funnel_web",
+  "difficulty": 3,
+  "base_payout": 350,
+  "par_seconds": 45.0,
+  "timeout_frames": 2700,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 90,
+      "y": 60,
+      "script": "fire_pattern(funnel_left), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 294,
+      "y": 60,
+      "script": "fire_pattern(funnel_right), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "laser_spider",
+      "start_frame": 60,
+      "x": 150,
+      "y": 190,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(2), move(right, 0.5), shoot_aimed(laser_lance), wait(2), move(left, 0.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "laser_spider",
+      "start_frame": 60,
+      "x": 192,
+      "y": 210,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(2), move(left, 0.5), shoot_aimed(laser_lance), wait(2), move(right, 0.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "laser_spider",
+      "start_frame": 60,
+      "x": 234,
+      "y": 190,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(2), move(right, 0.5), shoot_aimed(laser_lance), wait(2), move(left, 0.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 600,
+      "x": 60,
+      "y": 150,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 600,
+      "x": 324,
+      "y": 150,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(left, 1), shoot_aimed(spit_blaster), wait(1.5), move(right, 1)",
+      "end_behavior": "loop"
+    }
+  ]
+}

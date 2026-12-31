@@ -1,0 +1,138 @@
+{
+  "id": "s3_broodmother",
+  "difficulty": 3,
+  "base_payout": 400,
+  "par_seconds": 55.0,
+  "timeout_frames": 3600,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "shield_spider",
+      "start_frame": 60,
+      "x": 130,
+      "y": 80,
+      "script": "set_speed(6), move(left, 1), move(right, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "shield_spider",
+      "start_frame": 60,
+      "x": 254,
+      "y": 80,
+      "script": "set_speed(6), move(right, 1), move(left, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 80,
+      "y": 50,
+      "script": "fire_pattern(spider_web), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 144,
+      "y": 50,
+      "script": "wait(1), fire_pattern(spider_web), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 240,
+      "y": 50,
+      "script": "fire_pattern(cone_60_fast), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 304,
+      "y": 50,
+      "script": "wait(1), fire_pattern(cone_60_fast), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 100,
+      "y": 140,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 170,
+      "y": 140,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(left, 1), shoot_aimed(spit_blaster), wait(1.5), move(right, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 214,
+      "y": 140,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 284,
+      "y": 140,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(left, 1), shoot_aimed(spit_blaster), wait(1.5), move(right, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "laser_spider",
+      "start_frame": 300,
+      "x": 150,
+      "y": 200,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(2), move(right, 0.5), shoot_aimed(laser_lance), wait(2), move(left, 0.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "laser_spider",
+      "start_frame": 300,
+      "x": 234,
+      "y": 200,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(2), move(left, 0.5), shoot_aimed(laser_lance), wait(2), move(right, 0.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 1800,
+      "x": 110,
+      "y": 50,
+      "script": "fire_pattern(snare), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 1800,
+      "x": 274,
+      "y": 50,
+      "script": "wait(1.5), fire_pattern(snare), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 1800,
+      "x": 130,
+      "y": 170,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 1800,
+      "x": 254,
+      "y": 170,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(left, 1), shoot_aimed(spit_blaster), wait(1.5), move(right, 1)",
+      "end_behavior": "loop"
+    }
+  ]
+}

@@ -10,4 +10,5 @@
 // Failed spawns are counted by enemy_tracker.failed_spawns().
 void spawn_enemy_bullets(const std::vector<WeaponShot>& shots,
                          const ContentDatabase& db,
-                         BulletTracker& enemy_tracker);
+                         BulletTracker& enemy_tracker,
+                         BulletWorld& world);

@@ -1,0 +1,16 @@
+{
+  "id": "s2_intro_webbers_rings",
+  "difficulty": 1,
+  "base_payout": 100,
+  "par_seconds": 15.0,
+  "timeout_frames": 1200,
+  "tags": [],
+  "spawns": [
+    { "enemy": "webber", "start_frame": 60, "x": 100, "y": 90,
+      "script": "set_speed(20), fire_pattern(circle_burst), wait(1.5), move(right, 1.5), fire_pattern(circle_burst), wait(1.5), move(left, 1.5)",
+      "end_behavior": "loop" },
+    { "enemy": "webber", "start_frame": 60, "x": 250, "y": 90,
+      "script": "set_speed(20), fire_pattern(circle_burst), wait(1.5), move(left, 1.5), fire_pattern(circle_burst), wait(1.5), move(right, 1.5)",
+      "end_behavior": "loop" }
+  ]
+}

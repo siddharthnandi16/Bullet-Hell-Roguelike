@@ -1,0 +1,19 @@
+{
+  "id": "s2_intro_spitters_trio",
+  "difficulty": 1,
+  "base_payout": 100,
+  "par_seconds": 15.0,
+  "timeout_frames": 1200,
+  "tags": [],
+  "spawns": [
+    { "enemy": "spitter", "start_frame": 60, "x": 90, "y": 100,
+      "script": "set_speed(15), shoot_aimed(spit_blaster), wait(1), move(right, 1), shoot_aimed(spit_blaster), wait(1), move(left, 1)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 60, "x": 192, "y": 100,
+      "script": "set_speed(15), shoot_aimed(spit_blaster), wait(1), move(left, 1), shoot_aimed(spit_blaster), wait(1), move(right, 1)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 60, "x": 294, "y": 100,
+      "script": "set_speed(15), shoot_aimed(spit_blaster), wait(1), move(right, 1), shoot_aimed(spit_blaster), wait(1), move(left, 1)",
+      "end_behavior": "loop" }
+  ]
+}

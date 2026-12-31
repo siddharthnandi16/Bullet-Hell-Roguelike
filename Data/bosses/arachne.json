@@ -1,0 +1,78 @@
+{
+  "id": "arachne",
+  "concept": "Arachne the Spider Queen: combines Webber, Spitter and Laser attacks across three spell cards",
+  "portrait": "textures/portraits/arachne.png",
+  "body_enemy": "arachne",
+  "start_x": 192,
+  "start_y": 90,
+  "max_health": 100,
+  "clear_bonus": 1000,
+  "start_state": "opening",
+  "states": [
+    {
+      "id": "opening",
+      "kind": "plain",
+      "end_behavior": "loop",
+      "script": "set_speed(25), move(left, 2), fire_pattern(circle_burst), wait(1.5), move(right, 2), fire_pattern(circle_burst), wait(1.5)",
+      "transitions": [
+        {
+          "when": "timer",
+          "frames": 120,
+          "to": "spell_one"
+        }
+      ]
+    },
+    {
+      "id": "spell_one",
+      "kind": "spell",
+      "end_behavior": "loop",
+      "capture_bonus": 300,
+      "script": "set_speed(20), move(left, 1.5), fire_pattern(arachne_rings), fire_pattern_aimed(aimed_glob), wait(2), move(right, 1.5), fire_pattern(arachne_rings), fire_pattern_aimed(aimed_glob), wait(2)",
+      "transitions": [
+        {
+          "when": "health",
+          "at_or_below": 0.6,
+          "to": "spell_two"
+        },
+        {
+          "when": "timer",
+          "frames": 3600,
+          "to": "spell_two"
+        }
+      ]
+    },
+    {
+      "id": "spell_two",
+      "kind": "spell",
+      "end_behavior": "loop",
+      "capture_bonus": 400,
+      "script": "set_speed(15), move(left, 1), fire_pattern(tangle_lines), fire_pattern_aimed(spindle_wall), wait(2), fire_pattern_aimed(aimed_laser), wait(1), move(right, 1), fire_pattern(tangle_lines), fire_pattern_aimed(spindle_wall), wait(2), fire_pattern_aimed(aimed_laser), wait(1)",
+      "transitions": [
+        {
+          "when": "health",
+          "at_or_below": 0.3,
+          "to": "spell_three"
+        },
+        {
+          "when": "timer",
+          "frames": 3600,
+          "to": "spell_three"
+        }
+      ]
+    },
+    {
+      "id": "spell_three",
+      "kind": "spell",
+      "end_behavior": "loop",
+      "capture_bonus": 500,
+      "script": "set_speed(20), move(left, 1), fire_pattern(twin_semicircles), wait(2), move(right, 1), fire_pattern(twin_semicircles), wait(2)",
+      "transitions": [
+        {
+          "when": "timer",
+          "frames": 5400,
+          "to": "end"
+        }
+      ]
+    }
+  ]
+}

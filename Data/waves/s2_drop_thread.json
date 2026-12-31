@@ -1,0 +1,17 @@
+{
+  "id": "s2_drop_thread",
+  "difficulty": 2,
+  "base_payout": 200,
+  "par_seconds": 20.0,
+  "timeout_frames": 1800,
+  "tags": [],
+  "spawns": [
+    { "enemy": "webber", "start_frame": 60, "x": 120, "y": 70,
+      "script": "fire_pattern(forward_line), wait(2.5)", "end_behavior": "loop" },
+    { "enemy": "webber", "start_frame": 60, "x": 264, "y": 70,
+      "script": "fire_pattern(forward_line), wait(2.5)", "end_behavior": "loop" },
+    { "enemy": "laser_spider", "start_frame": 120, "x": 192, "y": 140,
+      "script": "set_speed(15), shoot_aimed(laser_lance), move(left, 1), shoot_aimed(laser_lance), move(right, 1)",
+      "end_behavior": "loop" }
+  ]
+}

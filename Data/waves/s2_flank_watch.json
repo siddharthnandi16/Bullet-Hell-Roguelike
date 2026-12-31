@@ -1,0 +1,20 @@
+{
+  "id": "s2_flank_watch",
+  "difficulty": 2,
+  "base_payout": 200,
+  "par_seconds": 20.0,
+  "timeout_frames": 1800,
+  "tags": [],
+  "spawns": [
+    { "enemy": "webber", "start_frame": 60, "x": 160, "y": 70,
+      "script": "fire_pattern(semicircle), wait(2.5)", "end_behavior": "loop" },
+    { "enemy": "webber", "start_frame": 60, "x": 224, "y": 70,
+      "script": "fire_pattern(semicircle), wait(2.5)", "end_behavior": "loop" },
+    { "enemy": "laser_spider", "start_frame": 120, "x": 20, "y": 200,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(1.2), shoot_aimed(laser_lance), wait(1)",
+      "end_behavior": "loop" },
+    { "enemy": "laser_spider", "start_frame": 120, "x": 340, "y": 200,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(1.2), shoot_aimed(laser_lance), wait(1)",
+      "end_behavior": "loop" }
+  ]
+}

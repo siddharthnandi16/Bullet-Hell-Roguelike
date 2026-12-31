@@ -9,8 +9,8 @@
       "tags": [],
       "levels": [
         { "bullet_count": 1, "angle_deg": 0 },
-        { "bullet_count": 2, "angle_deg": 10 },
-        { "bullet_count": 3, "angle_deg": 15 }
+        { "bullet_count": 2, "angle_deg": 5 },
+        { "bullet_count": 3, "angle_deg": 10 }
       ]
     },
     {

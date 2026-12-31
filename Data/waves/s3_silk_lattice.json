@@ -1,0 +1,82 @@
+{
+  "id": "s3_silk_lattice",
+  "difficulty": 3,
+  "base_payout": 350,
+  "par_seconds": 50.0,
+  "timeout_frames": 3300,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 60,
+      "y": 100,
+      "script": "fire_pattern(lattice_column), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 324,
+      "y": 100,
+      "script": "wait(2), fire_pattern(lattice_column), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 120,
+      "y": 60,
+      "script": "fire_pattern(sine), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 264,
+      "y": 60,
+      "script": "wait(2), fire_pattern(sine), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 100,
+      "y": 170,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 160,
+      "y": 170,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(left, 1), shoot_aimed(spit_blaster), wait(1.5), move(right, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 224,
+      "y": 170,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 284,
+      "y": 170,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(left, 1), shoot_aimed(spit_blaster), wait(1.5), move(right, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "laser_spider",
+      "start_frame": 120,
+      "x": 192,
+      "y": 130,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(2), move(right, 0.5), shoot_aimed(laser_lance), wait(2), move(left, 0.5)",
+      "end_behavior": "loop"
+    }
+  ]
+}
