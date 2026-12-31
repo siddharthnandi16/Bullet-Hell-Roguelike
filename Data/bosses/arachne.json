@@ -17,7 +17,7 @@
       "transitions": [
         {
           "when": "timer",
-          "frames": 2400,
+          "frames": 120,
           "to": "spell_one"
         }
       ]
