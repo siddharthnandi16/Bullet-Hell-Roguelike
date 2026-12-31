@@ -3,205 +3,512 @@
     {
       "id": "circle_burst",
       "layers": [
-        { "call": "ring(16count, 120speed, basic_pellet)" }
+        {
+          "call": "ring(16count, 120speed, web_orb)"
+        }
       ]
     },
     {
       "id": "square_burst",
       "layers": [
-      { "call": "square(32count, 120speed, 40half_size, basic_pellet)" }
+        {
+          "call": "square(32count, 120speed, 40half_size, basic_pellet)"
+        }
       ]
     },
     {
       "id": "semicircle",
       "layers": [
-      { "call": "sector(8count, 120speed, 0start_deg, 180end_deg, basic_pellet)" }
+        {
+          "call": "sector(8count, 120speed, 0start_deg, 180end_deg, web_orb)"
+        }
       ]
     },
     {
       "id": "line",
       "layers": [
-      { "call": "line(basic_pellet)" }
+        {
+          "call": "line(web_orb)"
+        }
       ]
     },
     {
       "id": "sine",
       "layers": [
-      { "call": "sine_wave(5s duration, basic_pellet)" }
+        {
+          "call": "sine_wave(5s duration, 12fire_interval_frames, web_orb)"
+        }
       ]
     },
     {
-  "id": "rectangle_wall",
-  "layers": [
-    { "call": "rectangle(8columns, 3rows, 200width, 40height, 90angle_deg, 120speed, basic_pellet)" }
-  ]
-  },
-  {
-      "id": "line_aimed",
+      "id": "rectangle_wall",
       "layers": [
-      { "call": "line(basic_pellet, 90angle_deg, 0fire_deg)" }
+        {
+          "call": "rectangle(8columns, 3rows, 200width, 40height, 90angle_deg, 120speed, basic_pellet)"
+        }
       ]
     },
- {
-  "id": "pinwheel",
-  "layers": [
-    { "call": "sector(30start_deg, 360end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames": 0 },
-    { "call": "sector(60start_deg, 390end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames": 30 },
-    { "call": "sector(90start_deg, 420end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames": 60 },
-    { "call": "sector(120start_deg, 450end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames":90 },
-    { "call": "sector(150start_deg, 480end_deg, 36count, 120speed, basic_pellet)", "start_delay_frames": 120 }
-  ]
-},
-{
-  "id": "spider_web",
-  "layers": [
-    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 0 },
-    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 60 }, 
-    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 120 },  
-    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 180 },   
-    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 240 },
-    { "call": "ring(32count, 40speed, basic_pellet)", "start_delay_frames": 300 }
-  ]
-},
-{
-  "id": "forward_line",
-  "layers": [
-    { "call": "line(9count, 200length, 90angle_deg, basic_pellet)"}
-  ]
-},
-{
-  "id": "cone_60_slow",
-  "layers": [
-    { "call": "sector(6count, 60speed, 60start_deg, 120end_deg, basic_pellet)" }
-  ]
-},
-{
-  "id": "cone_60_medium",
-  "layers": [
-    { "call": "sector(6count, 120speed, 60start_deg, 120end_deg, basic_pellet)" }
-  ]
-},
-{
-  "id": "cone_60_fast",
-  "layers": [
-    { "call": "sector(6count, 240speed, 60start_deg, 120end_deg, basic_pellet)" }
-  ]
-},
-{
-  "id": "concentric_rings",
-  "layers": [
-    { "call": "ring(16count, 60speed, basic_pellet)" },
-    { "call": "ring(16count, 90speed, basic_pellet)" },
-    { "call": "ring(16count, 120speed, basic_pellet)" }
-  ]
-},
-{
-  "id": "shrapnel",
-  "layers": [
-    { "call": "ring(16count, 150speed, basic_pellet)" }
-  ]
-},
-{
-  "id": "burst_fire",
-  "layers": [
-    { "call": "line(3count, 30length, 90angle_deg, basic_pellet)" }
-  ]
-},
-{
-  "id": "aimed_burst",
-  "layers": [
-    { "call": "line(3count, 30length, 0angle_deg, 0fire_deg, basic_pellet)" }
-  ]
-},
-{
-  "id": "aimed_burst_horizontal",
-  "layers": [
-    { "call": "line(3count, 30length, 90angle_deg, 0fire_deg, basic_pellet)" }
-  ]
-},
-{
-  "id": "aimed_line",
-  "layers": [
-    { "call": "line(9count, 90length, 0angle_deg, 0fire_deg, basic_pellet)" }
-  ]
-},
-{
-  "id": "web_circle_small_slow",
-  "layers": [
-    { "call": "ring(36count, 35speed, web_orb)", "repeat": 2, "interval_frames": 40 }
-  ]
-},
-{
-  "id": "web_circle_small_fast",
-  "layers": [
-    { "call": "ring(36count, 80speed, web_orb)", "repeat": 2, "interval_frames": 20 }
-  ]
-},
-{
-  "id": "web_circle_medium_slow",
-  "layers": [
-    { "call": "ring(36count, 35speed, web_orb)", "repeat": 5, "interval_frames": 40 }
-  ]
-},
-{
-  "id": "web_circle_medium_fast",
-  "layers": [
-    { "call": "ring(36count, 80speed, web_orb)", "repeat": 5, "interval_frames": 20 }
-  ]
-},
-{
-  "id": "web_circle_large_slow",
-  "layers": [
-    { "call": "ring(36count, 35speed, web_orb)", "repeat": 7, "interval_frames": 40 }
-  ]
-},
-{
-  "id": "web_circle_large_fast",
-  "layers": [
-    { "call": "ring(36count, 80speed, web_orb)", "repeat": 7, "interval_frames": 20 }
-  ]
-},
-{
-  "id": "web_square_small_slow",
-  "layers": [
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 3, "interval_frames": 20 },
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 2, "interval_frames": 20, "start_delay_frames": 10, "origin": { "offset_x": 12, "offset_y": 0 } }
-  ]
-},
-{
-  "id": "web_square_small_fast",
-  "layers": [
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 3, "interval_frames": 12 },
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 2, "interval_frames": 12, "start_delay_frames": 6, "origin": { "offset_x": 12, "offset_y": 0 } }
-  ]
-},
-{
-  "id": "web_square_medium_slow",
-  "layers": [
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 5, "interval_frames": 20 },
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 5, "interval_frames": 20, "start_delay_frames": 10, "origin": { "offset_x": 12, "offset_y": 0 } }
-  ]
-},
-{
-  "id": "web_square_medium_fast",
-  "layers": [
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 5, "interval_frames": 12 },
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 5, "interval_frames": 12, "start_delay_frames": 6, "origin": { "offset_x": 12, "offset_y": 0 } }
-  ]
-},
-{
-  "id": "web_square_large_slow",
-  "layers": [
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 8, "interval_frames": 20 },
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)", "repeat": 7, "interval_frames": 20, "start_delay_frames": 10, "origin": { "offset_x": 12, "offset_y": 0 } }
-  ]
-},
-{
-  "id": "web_square_large_fast",
-  "layers": [
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 8, "interval_frames": 12 },
-    { "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)", "repeat": 7, "interval_frames": 12, "start_delay_frames": 6, "origin": { "offset_x": 12, "offset_y": 0 } }
-  ]
-}
+    {
+      "id": "line_aimed",
+      "layers": [
+        {
+          "call": "line(basic_pellet, 90angle_deg, 0fire_deg)"
+        }
+      ]
+    },
+    {
+      "id": "pinwheel",
+      "layers": [
+        {
+          "call": "sector(30start_deg, 360end_deg, 36count, 120speed, basic_pellet)",
+          "start_delay_frames": 0
+        },
+        {
+          "call": "sector(60start_deg, 390end_deg, 36count, 120speed, basic_pellet)",
+          "start_delay_frames": 30
+        },
+        {
+          "call": "sector(90start_deg, 420end_deg, 36count, 120speed, basic_pellet)",
+          "start_delay_frames": 60
+        },
+        {
+          "call": "sector(120start_deg, 450end_deg, 36count, 120speed, basic_pellet)",
+          "start_delay_frames": 90
+        },
+        {
+          "call": "sector(150start_deg, 480end_deg, 36count, 120speed, basic_pellet)",
+          "start_delay_frames": 120
+        }
+      ]
+    },
+    {
+      "id": "spider_web",
+      "layers": [
+        {
+          "call": "ring(32count, 40speed, basic_pellet)",
+          "start_delay_frames": 0
+        },
+        {
+          "call": "ring(32count, 40speed, basic_pellet)",
+          "start_delay_frames": 60
+        },
+        {
+          "call": "ring(32count, 40speed, basic_pellet)",
+          "start_delay_frames": 120
+        },
+        {
+          "call": "ring(32count, 40speed, basic_pellet)",
+          "start_delay_frames": 180
+        },
+        {
+          "call": "ring(32count, 40speed, basic_pellet)",
+          "start_delay_frames": 240
+        },
+        {
+          "call": "ring(32count, 40speed, basic_pellet)",
+          "start_delay_frames": 300
+        }
+      ]
+    },
+    {
+      "id": "forward_line",
+      "layers": [
+        {
+          "call": "line(9count, 200length, 90angle_deg, web_orb)"
+        }
+      ]
+    },
+    {
+      "id": "cone_60_slow",
+      "layers": [
+        {
+          "call": "sector(6count, 60speed, 60start_deg, 120end_deg, basic_pellet)"
+        }
+      ]
+    },
+    {
+      "id": "cone_60_medium",
+      "layers": [
+        {
+          "call": "sector(6count, 120speed, 60start_deg, 120end_deg, web_orb)"
+        }
+      ]
+    },
+    {
+      "id": "cone_60_fast",
+      "layers": [
+        {
+          "call": "sector(6count, 240speed, 60start_deg, 120end_deg, basic_pellet)"
+        }
+      ]
+    },
+    {
+      "id": "concentric_rings",
+      "layers": [
+        {
+          "call": "ring(16count, 60speed, web_orb)"
+        },
+        {
+          "call": "ring(16count, 90speed, web_orb)"
+        },
+        {
+          "call": "ring(16count, 120speed, web_orb)"
+        }
+      ]
+    },
+    {
+      "id": "shrapnel",
+      "layers": [
+        {
+          "call": "ring(16count, 150speed, basic_pellet)"
+        }
+      ]
+    },
+    {
+      "id": "burst_fire",
+      "layers": [
+        {
+          "call": "line(3count, 30length, 90angle_deg, basic_pellet)"
+        }
+      ]
+    },
+    {
+      "id": "aimed_burst",
+      "layers": [
+        {
+          "call": "line(3count, 30length, 0angle_deg, 0fire_deg, basic_pellet)"
+        }
+      ]
+    },
+    {
+      "id": "aimed_burst_horizontal",
+      "layers": [
+        {
+          "call": "line(3count, 30length, 90angle_deg, 0fire_deg, basic_pellet)"
+        }
+      ]
+    },
+    {
+      "id": "aimed_line",
+      "layers": [
+        {
+          "call": "line(9count, 90length, 0angle_deg, 0fire_deg, basic_pellet)"
+        }
+      ]
+    },
+    {
+      "id": "web_circle_small_slow",
+      "layers": [
+        {
+          "call": "ring(36count, 35speed, web_orb)",
+          "repeat": 2,
+          "interval_frames": 40
+        }
+      ]
+    },
+    {
+      "id": "web_circle_small_fast",
+      "layers": [
+        {
+          "call": "ring(36count, 80speed, web_orb)",
+          "repeat": 2,
+          "interval_frames": 20
+        }
+      ]
+    },
+    {
+      "id": "web_circle_medium_slow",
+      "layers": [
+        {
+          "call": "ring(36count, 35speed, web_orb)",
+          "repeat": 5,
+          "interval_frames": 40
+        }
+      ]
+    },
+    {
+      "id": "web_circle_medium_fast",
+      "layers": [
+        {
+          "call": "ring(36count, 80speed, web_orb)",
+          "repeat": 5,
+          "interval_frames": 20
+        }
+      ]
+    },
+    {
+      "id": "web_circle_large_slow",
+      "layers": [
+        {
+          "call": "ring(36count, 35speed, web_orb)",
+          "repeat": 7,
+          "interval_frames": 40
+        }
+      ]
+    },
+    {
+      "id": "web_circle_large_fast",
+      "layers": [
+        {
+          "call": "ring(36count, 80speed, web_orb)",
+          "repeat": 7,
+          "interval_frames": 20
+        }
+      ]
+    },
+    {
+      "id": "web_square_small_slow",
+      "layers": [
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)",
+          "repeat": 3,
+          "interval_frames": 20
+        },
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)",
+          "repeat": 2,
+          "interval_frames": 20,
+          "start_delay_frames": 10,
+          "origin": {
+            "offset_x": 12,
+            "offset_y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "web_square_small_fast",
+      "layers": [
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)",
+          "repeat": 3,
+          "interval_frames": 12
+        },
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)",
+          "repeat": 2,
+          "interval_frames": 12,
+          "start_delay_frames": 6,
+          "origin": {
+            "offset_x": 12,
+            "offset_y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "web_square_medium_slow",
+      "layers": [
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)",
+          "repeat": 5,
+          "interval_frames": 20
+        },
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)",
+          "repeat": 5,
+          "interval_frames": 20,
+          "start_delay_frames": 10,
+          "origin": {
+            "offset_x": 12,
+            "offset_y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "web_square_medium_fast",
+      "layers": [
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)",
+          "repeat": 5,
+          "interval_frames": 12
+        },
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)",
+          "repeat": 5,
+          "interval_frames": 12,
+          "start_delay_frames": 6,
+          "origin": {
+            "offset_x": 12,
+            "offset_y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "web_square_large_slow",
+      "layers": [
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)",
+          "repeat": 8,
+          "interval_frames": 20
+        },
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 50speed, web_orb)",
+          "repeat": 7,
+          "interval_frames": 20,
+          "start_delay_frames": 10,
+          "origin": {
+            "offset_x": 12,
+            "offset_y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "web_square_large_fast",
+      "layers": [
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)",
+          "repeat": 8,
+          "interval_frames": 12
+        },
+        {
+          "call": "line(21count, 120length, 0angle_deg, 90fire_deg, 110speed, web_orb)",
+          "repeat": 7,
+          "interval_frames": 12,
+          "start_delay_frames": 6,
+          "origin": {
+            "offset_x": 12,
+            "offset_y": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "snare",
+      "layers": [
+        {
+          "call": "ring(16count, 100speed, web_orb)",
+          "repeat": 3,
+          "interval_frames": 20
+        },
+        {
+          "call": "ring(16count, 100speed, 11.25phase_deg, web_orb)",
+          "repeat": 3,
+          "interval_frames": 20,
+          "start_delay_frames": 10
+        }
+      ]
+    },
+    {
+      "id": "spindle_wall",
+      "layers": [
+        {
+          "call": "line(9count, 200length, 90angle_deg, 0fire_deg, web_orb)",
+          "repeat": 3,
+          "interval_frames": 30
+        }
+      ]
+    },
+    {
+      "id": "orb_weaver",
+      "layers": [
+        {
+          "call": "ring(20count, 70speed, web_orb)",
+          "repeat": 3,
+          "interval_frames": 15
+        },
+        {
+          "call": "ring(20count, 100speed, 9phase_deg, web_orb)",
+          "repeat": 3,
+          "interval_frames": 15,
+          "start_delay_frames": 8
+        }
+      ]
+    },
+    {
+      "id": "funnel_left",
+      "layers": [
+        {
+          "call": "sector(9count, 100speed, 0start_deg, 60end_deg, web_orb)",
+          "repeat": 4,
+          "interval_frames": 30
+        }
+      ]
+    },
+    {
+      "id": "funnel_right",
+      "layers": [
+        {
+          "call": "sector(9count, 100speed, 120start_deg, 180end_deg, web_orb)",
+          "repeat": 4,
+          "interval_frames": 30
+        }
+      ]
+    },
+    {
+      "id": "lattice_column",
+      "layers": [
+        {
+          "call": "rectangle(4columns, 6rows, 60width, 200height, 90angle_deg, 90speed, web_orb)",
+          "repeat": 3,
+          "interval_frames": 40
+        }
+      ]
+    },
+    {
+      "id": "tangle_lines",
+      "layers": [
+        {
+          "call": "line(9count, 160length, 0angle_deg, 90fire_deg, 60speed, web_orb)",
+          "repeat": 4,
+          "interval_frames": 30
+        }
+      ]
+    },
+    {
+      "id": "arachne_rings",
+      "layers": [
+        {
+          "call": "ring(24count, 140speed, web_orb)",
+          "repeat": 2,
+          "interval_frames": 12
+        },
+        {
+          "call": "ring(24count, 100speed, 7.5phase_deg, web_orb)",
+          "repeat": 2,
+          "interval_frames": 12,
+          "start_delay_frames": 6
+        }
+      ]
+    },
+    {
+      "id": "aimed_glob",
+      "layers": [
+        {
+          "call": "line(5count, 80length, 90angle_deg, 0fire_deg, 60speed, acid_glob)",
+          "repeat": 2,
+          "interval_frames": 20
+        }
+      ]
+    },
+    {
+      "id": "aimed_laser",
+      "layers": [
+        {
+          "call": "line(3count, 20length, 90angle_deg, 0fire_deg, 260speed, laser_bolt)",
+          "repeat": 3,
+          "interval_frames": 8
+        }
+      ]
+    },
+    {
+      "id": "twin_semicircles",
+      "layers": [
+        {
+          "call": "sector(12count, 200speed, 0start_deg, 180end_deg, web_orb)",
+          "repeat": 6,
+          "interval_frames": 20
+        },
+        {
+          "call": "sector(12count, 60speed, 0start_deg, 180end_deg, web_orb)",
+          "repeat": 6,
+          "interval_frames": 20,
+          "start_delay_frames": 10
+        }
+      ]
+    }
   ]
 }

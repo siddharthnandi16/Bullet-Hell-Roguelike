@@ -142,6 +142,19 @@
   "bomb_immune": false,
   "required_to_clear": true,
   "tags": []
+},
+{
+  "id": "arachne",
+  "width": 40,
+  "height": 40,
+  "max_health": 100,
+  "weapons": [],
+  "glyph": ["A"],
+  "color": "web_silver",
+  "contact_damage": 1,
+  "bomb_immune": false,
+  "required_to_clear": true,
+  "tags": []
 }
   ]
 }

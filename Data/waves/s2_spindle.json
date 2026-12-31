@@ -1,0 +1,23 @@
+{
+  "id": "s2_spindle",
+  "difficulty": 2,
+  "base_payout": 200,
+  "par_seconds": 20.0,
+  "timeout_frames": 1800,
+  "tags": [],
+  "spawns": [
+    { "enemy": "webber", "start_frame": 60, "x": 100, "y": 70,
+      "script": "wait(1), fire_pattern_aimed(spindle_wall), wait(2.5)", "end_behavior": "loop" },
+    { "enemy": "webber", "start_frame": 60, "x": 284, "y": 70,
+      "script": "wait(1), fire_pattern_aimed(spindle_wall), wait(2.5)", "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 80, "y": 150,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 192, "y": 150,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(left, 1), shoot_aimed(spit_blaster), wait(1.5), move(right, 1)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 304, "y": 150,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop" }
+  ]
+}

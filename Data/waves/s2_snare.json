@@ -1,0 +1,26 @@
+{
+  "id": "s2_snare",
+  "difficulty": 2,
+  "base_payout": 200,
+  "par_seconds": 20.0,
+  "timeout_frames": 1800,
+  "tags": [],
+  "spawns": [
+    { "enemy": "webber", "start_frame": 60, "x": 140, "y": 70,
+      "script": "fire_pattern(snare), wait(5)", "end_behavior": "loop" },
+    { "enemy": "webber", "start_frame": 60, "x": 244, "y": 70,
+      "script": "fire_pattern(snare), wait(5)", "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 100, "y": 150,
+      "script": "set_speed(10), shoot_aimed(spit_blaster), wait(1.5), move(right, 0.5), shoot_aimed(spit_blaster), wait(1.5), move(left, 0.5)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 160, "y": 150,
+      "script": "set_speed(10), shoot_aimed(spit_blaster), wait(1.5), move(left, 0.5), shoot_aimed(spit_blaster), wait(1.5), move(right, 0.5)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 224, "y": 150,
+      "script": "set_speed(10), shoot_aimed(spit_blaster), wait(1.5), move(right, 0.5), shoot_aimed(spit_blaster), wait(1.5), move(left, 0.5)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 284, "y": 150,
+      "script": "set_speed(10), shoot_aimed(spit_blaster), wait(1.5), move(left, 0.5), shoot_aimed(spit_blaster), wait(1.5), move(right, 0.5)",
+      "end_behavior": "loop" }
+  ]
+}

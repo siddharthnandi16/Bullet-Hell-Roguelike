@@ -1,0 +1,82 @@
+{
+  "id": "s3_orb_weaver",
+  "difficulty": 3,
+  "base_payout": 350,
+  "par_seconds": 40.0,
+  "timeout_frames": 2400,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 110,
+      "y": 60,
+      "script": "wait(1), fire_pattern(orb_weaver), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 192,
+      "y": 60,
+      "script": "fire_pattern(orb_weaver), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 274,
+      "y": 60,
+      "script": "wait(2), fire_pattern(orb_weaver), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "laser_spider",
+      "start_frame": 60,
+      "x": 150,
+      "y": 160,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(2), move(right, 0.5), shoot_aimed(laser_lance), wait(2), move(left, 0.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "laser_spider",
+      "start_frame": 60,
+      "x": 234,
+      "y": 160,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(2), move(left, 0.5), shoot_aimed(laser_lance), wait(2), move(right, 0.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 80,
+      "y": 130,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 140,
+      "y": 130,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(left, 1), shoot_aimed(spit_blaster), wait(1.5), move(right, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 244,
+      "y": 130,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 120,
+      "x": 304,
+      "y": 130,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(left, 1), shoot_aimed(spit_blaster), wait(1.5), move(right, 1)",
+      "end_behavior": "loop"
+    }
+  ]
+}

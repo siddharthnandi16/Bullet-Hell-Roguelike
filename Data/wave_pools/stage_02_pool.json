@@ -1,0 +1,145 @@
+{
+  "id": "stage_02_pool",
+  "entries": [
+    {
+      "wave_id": "s2_intro_webbers_rings",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_intro_webbers_lines",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_intro_spitters_trio",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_intro_spitter_stagger",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_intro_lasers",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_hatching_brood",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_loom",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_snare",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_bottom_feeders",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_cradle",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_flank_watch",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_spindle",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_drop_thread",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_sine_silk",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s2_hourglass",
+      "weight": {
+        "easy": 1,
+        "hard": 1
+      }
+    },
+    {
+      "wave_id": "s3_orb_weaver",
+      "weight": {
+        "easy": 1,
+        "hard": 3
+      }
+    },
+    {
+      "wave_id": "s3_funnel_web",
+      "weight": {
+        "easy": 1,
+        "hard": 3
+      }
+    },
+    {
+      "wave_id": "s3_tangle",
+      "weight": {
+        "easy": 1,
+        "hard": 3
+      }
+    },
+    {
+      "wave_id": "s3_silk_lattice",
+      "weight": {
+        "easy": 1,
+        "hard": 3
+      }
+    },
+    {
+      "wave_id": "s3_broodmother",
+      "weight": {
+        "easy": 1,
+        "hard": 3
+      }
+    }
+  ]
+}

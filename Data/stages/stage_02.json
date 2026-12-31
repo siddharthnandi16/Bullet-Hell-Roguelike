@@ -8,18 +8,18 @@
   "variants": [
     {
       "difficulty": "easy",
-      "wave_pool": "placeholder_pool",
-      "boss": "placeholder_boss",
-      "min_waves": 2,
-      "max_waves": 2,
+      "wave_pool": "stage_02_pool",
+      "boss": "arachne",
+      "min_waves": 15,
+      "max_waves": 15,
       "requires_no_continue": false
     },
     {
       "difficulty": "hard",
-      "wave_pool": "placeholder_pool",
-      "boss": "placeholder_boss",
-      "min_waves": 2,
-      "max_waves": 2,
+      "wave_pool": "stage_02_pool",
+      "boss": "arachne",
+      "min_waves": 15,
+      "max_waves": 15,
       "requires_no_continue": true
     }
   ],

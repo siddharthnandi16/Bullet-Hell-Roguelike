@@ -1,0 +1,50 @@
+{
+  "id": "s2_hourglass",
+  "difficulty": 2,
+  "base_payout": 200,
+  "par_seconds": 20.0,
+  "timeout_frames": 1800,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 50,
+      "y": 60,
+      "script": "fire_pattern(cone_60_medium), wait(2.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 334,
+      "y": 60,
+      "script": "fire_pattern(cone_60_medium), wait(2.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 150,
+      "x": 150,
+      "y": 110,
+      "script": "set_speed(10), shoot_aimed(spit_blaster), wait(1.5), move(left, 0.5), shoot_aimed(spit_blaster), wait(1.5), move(right, 0.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 150,
+      "x": 192,
+      "y": 110,
+      "script": "set_speed(10), shoot_aimed(spit_blaster), wait(1.5), move(right, 0.5), shoot_aimed(spit_blaster), wait(1.5), move(left, 0.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 150,
+      "x": 234,
+      "y": 110,
+      "script": "set_speed(10), shoot_aimed(spit_blaster), wait(1.5), move(left, 0.5), shoot_aimed(spit_blaster), wait(1.5), move(right, 0.5)",
+      "end_behavior": "loop"
+    }
+  ]
+}

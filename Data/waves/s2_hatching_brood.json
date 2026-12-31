@@ -1,0 +1,32 @@
+{
+  "id": "s2_hatching_brood",
+  "difficulty": 2,
+  "base_payout": 200,
+  "par_seconds": 20.0,
+  "timeout_frames": 1800,
+  "tags": [],
+  "spawns": [
+    { "enemy": "webber", "start_frame": 60, "x": 130, "y": 70,
+      "script": "fire_pattern(concentric_rings), wait(2.5)", "end_behavior": "loop" },
+    { "enemy": "webber", "start_frame": 60, "x": 254, "y": 70,
+      "script": "wait(1), fire_pattern(concentric_rings), wait(1.5)", "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 60, "y": 130,
+      "script": "set_speed(20), shoot_aimed(spit_blaster), wait(1), move(left, 0.5), shoot_aimed(spit_blaster), wait(1), move(right, 0.5)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 116, "y": 130,
+      "script": "set_speed(20), shoot_aimed(spit_blaster), wait(1), move(right, 0.5), shoot_aimed(spit_blaster), wait(1), move(left, 0.5)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 172, "y": 130,
+      "script": "set_speed(20), shoot_aimed(spit_blaster), wait(1), move(left, 0.5), shoot_aimed(spit_blaster), wait(1), move(right, 0.5)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 212, "y": 130,
+      "script": "set_speed(20), shoot_aimed(spit_blaster), wait(1), move(right, 0.5), shoot_aimed(spit_blaster), wait(1), move(left, 0.5)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 268, "y": 130,
+      "script": "set_speed(20), shoot_aimed(spit_blaster), wait(1), move(left, 0.5), shoot_aimed(spit_blaster), wait(1), move(right, 0.5)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 324, "y": 130,
+      "script": "set_speed(20), shoot_aimed(spit_blaster), wait(1), move(right, 0.5), shoot_aimed(spit_blaster), wait(1), move(left, 0.5)",
+      "end_behavior": "loop" }
+  ]
+}

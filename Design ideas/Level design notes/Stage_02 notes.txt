@@ -22,11 +22,15 @@ Examples
 8. Difficulty 3 waves: Long(30-60s each) and complex, a serious threat to all players. Mixes 3+ enemy types per wave.
 Complex and unique patterns used which are themed after spider-webs.
 Quantity: 5
-8.1
-8.2
-8.3
-8.4
-8.5
+8.1. Orb Weaver (about 40 seconds). Three Webbers sit at the back in a triangle, with the apex at the top. Two Spitters flank them, and four Spitters form a front arc. Each Webber fires concentric rings, with each ring starting a fraction of a second after the last, so the rings look like a spinning web. The front Spitters lob aimed globs between the rings. Two Laser-shooters enter from the left and right edges and fire aimed lasers across the player's likely dodge paths. The lesson is to keep the ring timing in mind while picking off the lasers first.
+
+8.2. Funnel Web (about 45 seconds). Two Webbers sit on opposite sides of the upper playfield and fire fan-shaped sectors inward, so the sectors meet in the middle and form a funnel. The middle of the screen is the only safe zone, but it is narrow. Three Laser-shooters sit low in the center and fire aimed lasers up through the funnel, forcing the player to choose between the edges and the center. A few Spitters enter late and add aimed globs. The lesson is to focus the Webbers early so the funnel closes less often.
+
+8.3. Tangle (about 50 seconds). Two Shield enemies form a wall across the top third of the screen. They have no attacks and high health, so they work as cover. Behind them, Webbers fire slow staggered horizontal lines that drift down in a grid, and Laser-shooters fire aimed lasers through the gaps between the Shields. The Shields are included to test whether players waste shots on them. Shields count as a type for the three-type rule, but this wave still needs its shooters to be dangerous.
+
+8.4. Silk Lattice (about 55 seconds). Webbers in a loose column on each side fire rectangular grids that form a lattice, with gaps the player must weave through. Spitters drift side to side behind the lattice and fire aimed globs that have to be dodged through the holes. Every twelve seconds a Webber fires a sine-wave emitter that travels across the screen, adding a moving threat. The lesson is to use the lattice's gaps to stay in place, which supports the minimal-movement goal.
+
+8.5. Broodmother (about 60 seconds). This is the densest wave, and it uses all four types. Four Webbers in the back row fire rings and sectors on a timer that speeds up over the wave. Two Shields in front act as a moving barrier. Spitters and Laser-shooters fill the middle and fire in alternating bursts. The wave starts with slow patterns and ramps up through its second half, so the player has to learn the rhythm early. It is the hardest wave in the set and should be the last difficulty 3 wave to appear.
 9. Boss: Arachne the Spider Queen. Combines the abilities of Webbers, Spitters and Laser-shooters. Has 3 spell cards, each one combines the abilities of 
 2 other enemies faced so far
 Each non spell uses one type of attack.

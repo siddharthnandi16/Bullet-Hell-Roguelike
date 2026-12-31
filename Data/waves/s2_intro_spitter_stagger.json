@@ -1,0 +1,22 @@
+{
+  "id": "s2_intro_spitter_stagger",
+  "difficulty": 1,
+  "base_payout": 100,
+  "par_seconds": 15.0,
+  "timeout_frames": 1200,
+  "tags": [],
+  "spawns": [
+    { "enemy": "spitter", "start_frame": 60, "x": 60, "y": 90,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 120, "x": 140, "y": 90,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(right, 1), shoot_aimed(spit_blaster), wait(1.5), move(left, 1)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 180, "x": 244, "y": 90,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(left, 1), shoot_aimed(spit_blaster), wait(1.5), move(right, 1)",
+      "end_behavior": "loop" },
+    { "enemy": "spitter", "start_frame": 240, "x": 324, "y": 90,
+      "script": "set_speed(12), shoot_aimed(spit_blaster), wait(1.5), move(left, 1), shoot_aimed(spit_blaster), wait(1.5), move(right, 1)",
+      "end_behavior": "loop" }
+  ]
+}

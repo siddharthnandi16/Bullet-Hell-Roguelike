@@ -3,6 +3,7 @@
 #include "content/ships.h"
 #include <cmath>
 #include <string>
+#include <algorithm>
 
 //Constructor for player class
 namespace {
@@ -142,4 +143,15 @@ void Player::raise_main_weapon_level(int amount) {
     WeaponSlot& main = weapons_.front();              // main weapon = the starting slot
     const int max_level = static_cast<int>(main.def->levels.size());
     main.level = std::min(main.level + amount, max_level);
+}
+
+void Player::set_main_weapon_level(int level) {
+    if (weapons_.empty()) return;
+    WeaponSlot& main = weapons_.front();
+    const int max_level = static_cast<int>(main.def->levels.size());
+    main.level = std::clamp(level, 1, max_level);
+}
+
+int Player::main_weapon_starting_level() const {
+    return weapons_.empty() ? 1 : weapons_.front().def->starting_level;
 }

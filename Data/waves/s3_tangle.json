@@ -1,0 +1,66 @@
+{
+  "id": "s3_tangle",
+  "difficulty": 3,
+  "base_payout": 350,
+  "par_seconds": 45.0,
+  "timeout_frames": 3000,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "shield_spider",
+      "start_frame": 60,
+      "x": 140,
+      "y": 80,
+      "script": "set_speed(6), move(left, 1), move(right, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "shield_spider",
+      "start_frame": 60,
+      "x": 244,
+      "y": 80,
+      "script": "set_speed(6), move(right, 1), move(left, 1)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 80,
+      "y": 130,
+      "script": "fire_pattern(tangle_lines), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 192,
+      "y": 150,
+      "script": "wait(1.5), fire_pattern(tangle_lines), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 304,
+      "y": 130,
+      "script": "wait(3), fire_pattern(tangle_lines), wait(3)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "laser_spider",
+      "start_frame": 60,
+      "x": 60,
+      "y": 220,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(2), move(right, 0.5), shoot_aimed(laser_lance), wait(2), move(left, 0.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "laser_spider",
+      "start_frame": 120,
+      "x": 324,
+      "y": 220,
+      "script": "set_speed(10), wait(1), shoot_aimed(laser_lance), wait(2), move(left, 0.5), shoot_aimed(laser_lance), wait(2), move(right, 0.5)",
+      "end_behavior": "loop"
+    }
+  ]
+}

@@ -92,10 +92,11 @@ BulletWorld make_world(PlayState& s, const std::vector<Point>* enemy_points) {
     w.rng = &s.rng;
     return w;
 }
-
+//Forward declaration of chain_column, a helper used by start_stage
+std::size_t chain_column(const ContentDatabase& db, const std::string& stage_id);
 // Starts a stage visit. Returns false if the variant is missing or the run refuses the start.
 // The id is taken by reference, so callers must pass a copy when it lives in s.select.
-// In Practice the run is not asked: no lock, no life cost.
+// In Practice the run is not asked: no lock, no life cost
 bool start_stage(PlayState& s, const std::string& id, Difficulty d) {
     const StageDef& stage = s.db.stages.at(id);
     const StageVariant* variant = stage.variant(d);
@@ -116,6 +117,11 @@ bool start_stage(PlayState& s, const std::string& id, Difficulty d) {
     s.boss.reset();
     s.boss_pool = EnemyPool{};
     s.pending_capture_bonus = 0;
+    if (s.mode == SelectMode::Practice) {
+    const int rank = s.player.main_weapon_starting_level()
+                   + static_cast<int>(chain_column(s.db, id));
+    s.player.set_main_weapon_level(rank);
+}
 
     const WavePool& pool = s.db.wave_pools.at(variant->wave_pool_id);
     s.plan.emplace(build_stage_plan(stage, d, pool, s.db.waves, s.rng));
@@ -164,17 +170,10 @@ void sync_step(PlayState& s) {
 void finish_stage(PlayState& s) {
     const StageDef& stage = s.db.stages.at(s.stage_id);
     const bool practice = s.mode == SelectMode::Practice;
-    const bool replay = s.run.progression().is_replay(s.stage_id);
 
-s.run.on_stage_cleared(stage, s.difficulty);   // existing call
-
-if (s.mode == SelectMode::Run && !replay) {
-    s.player.raise_main_weapon_level(1);
-}
+    // Read before any clear. The clear overwrites the last cleared difficulty.
     std::optional<Difficulty> ending_source;
     if (stage.is_final && !practice) {
-        // Read before the clear. on_stage_cleared overwrites the last cleared difficulty,
-        // and the ending depends on the stage before this one.
         ending_source = s.run.progression().last_cleared_difficulty();
         if (!ending_source) {
             throw std::logic_error("final stage cleared with no earlier clear");
@@ -182,14 +181,21 @@ if (s.mode == SelectMode::Run && !replay) {
     }
 
     if (!practice) {
+        // Check for a replay before the clear marks the stage as cleared.
+        const bool replay = s.run.progression().is_replay(s.stage_id);
+
         s.run.on_stage_cleared(stage, s.difficulty);
         s.last_clear = LastClear{stage.id, s.difficulty};
+
+        if (!replay) {
+            s.player.raise_main_weapon_level(1);
+        }
     }
 
     if (stage.is_final) {
         // Practice is never a 1CC, so it always gets the bad ending.
-       s.ending = practice ? Ending::Bad
-                    : select_ending(*ending_source, !continued(s.run.continues()));
+        s.ending = practice ? Ending::Bad
+                            : select_ending(*ending_source, !continued(s.run.continues()));
     }
 
     s.stage.reset();
@@ -383,6 +389,22 @@ void answer_dialog(PlayState& s, bool yes) {
         const Difficulty d = f.difficulty;
         start_stage(s, id, d);
     }
+}
+
+std::size_t chain_column(const ContentDatabase& db, const std::string& stage_id) {
+    std::string cur;
+    for (const auto& [id, st] : db.stages)
+        if (st.is_start) cur = id;
+
+    std::size_t column = 0;
+    while (cur != stage_id) {
+        const StageDef& st = db.stages.at(cur);
+        if (st.next_stage.empty())
+            throw std::logic_error("stage is not on the progression chain: " + stage_id);
+        cur = st.next_stage;
+        ++column;
+    }
+    return column;
 }
 
 }  // namespace

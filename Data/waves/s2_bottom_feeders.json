@@ -1,0 +1,42 @@
+{
+  "id": "s2_bottom_feeders",
+  "difficulty": 2,
+  "base_payout": 200,
+  "par_seconds": 20.0,
+  "timeout_frames": 1800,
+  "tags": [],
+  "spawns": [
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 110,
+      "y": 70,
+      "script": "fire_pattern(semicircle), wait(2.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "webber",
+      "start_frame": 60,
+      "x": 274,
+      "y": 70,
+      "script": "fire_pattern(semicircle), wait(2.5)",
+      "end_behavior": "loop"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 150,
+      "x": 150,
+      "y": 430,
+      "script": "set_speed(40), move(up, 1.5), wait(3), shoot_aimed(spit_blaster), wait(0.5), shoot_aimed(spit_blaster), wait(0.5)",
+      "end_behavior": "exit"
+    },
+    {
+      "enemy": "spitter",
+      "start_frame": 150,
+      "x": 234,
+      "y": 430,
+      "script": "set_speed(40), move(up, 1.5), wait(3), shoot_aimed(spit_blaster), wait(0.5), shoot_aimed(spit_blaster), wait(0.5)",
+      "end_behavior": "exit"
+    }
+  ]
+}
