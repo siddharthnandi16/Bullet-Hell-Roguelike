@@ -1,0 +1,9 @@
+# Default key bindings. One action per line: action=KEY,KEY,...
+# Key names are case-insensitive. Unknown names are skipped with a warning.
+up=UP,W
+down=DOWN,S
+left=LEFT,A
+right=RIGHT,D
+fire=SPACE
+slow=LSHIFT
+bomb=X

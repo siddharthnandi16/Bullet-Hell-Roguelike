@@ -1,12 +1,12 @@
-#include "platform/input.h"
+#include "input.h"
 
-Direction read_direction() {
+Direction read_direction(const Controls& c) {
     Direction d{0, 0, false, false};
-    if (IsKeyDown(KEY_LEFT))  d.dx -= 1;
-    if (IsKeyDown(KEY_RIGHT)) d.dx += 1;
-    if (IsKeyDown(KEY_UP))    d.dy -= 1;
-    if (IsKeyDown(KEY_DOWN))  d.dy += 1;
+    if (c.down(Action::Left))  d.dx -= 1;
+    if (c.down(Action::Right)) d.dx += 1;
+    if (c.down(Action::Up))    d.dy -= 1;
+    if (c.down(Action::Down))  d.dy += 1;
     d.moving_diagonally = (d.dx != 0 && d.dy != 0);
-    if(IsKeyDown(KEY_LEFT_SHIFT)) d.slow_mode = true;
+    d.slow_mode = c.down(Action::Slow);
     return d;
 }

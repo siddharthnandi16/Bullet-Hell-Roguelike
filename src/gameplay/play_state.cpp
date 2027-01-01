@@ -283,7 +283,8 @@ void update_boss(PlayState& s, double dt) {
     BulletWorld enemy_world = make_world(s, nullptr);
     spawn_enemy_bullets(shots, s.db, s.enemy_tracker, enemy_world);
 
-    s.player_tracker.update(dt, make_world(s, &enemy_points));
+    BulletWorld player_world = make_world(s, &enemy_points);
+s.player_tracker.update(dt, player_world);
     s.enemy_tracker.update(dt, enemy_world);
 
     resolve_player_hits(s.player_tracker, pool, dt);
@@ -546,7 +547,7 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
     // Shots become enemy bullets, then all bullets move.
     BulletWorld enemy_world = make_world(s, nullptr);
     spawn_enemy_bullets(s.stage->shots(), s.db, s.enemy_tracker, enemy_world);
-    s.player_tracker.update(dt, make_world(s, &enemy_points));
+    s.player_tracker.update(dt, player_world);
     s.enemy_tracker.update(dt, enemy_world);
 
     // Player bullets can kill enemies. Remove the dead before patterns update,

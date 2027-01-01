@@ -16,6 +16,7 @@ const char* Label(TitleButton b) {
     switch (b) {
         case TitleButton::Start:    return "START GAME";
         case TitleButton::Practice: return "PRACTICE MODE";
+        case TitleButton::Settings: return "SETTINGS";
     }
     return "";
 }

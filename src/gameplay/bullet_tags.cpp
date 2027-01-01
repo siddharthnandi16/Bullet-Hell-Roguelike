@@ -5,7 +5,20 @@ namespace {
 // Add tags to this table. Each entry is a name, its parameters, and its hooks. Example:
 //   { "timeout", { {"frames", 240, 1, 1e9} }, nullptr, on_update_timeout },
 const std::vector<BulletTagSpec>& registry_table() {
-    static const std::vector<BulletTagSpec> specs;   // empty until the first tag is added
+    // Hooks are nullptr: these tags load and validate, but do nothing yet.
+    static const std::vector<BulletTagSpec> specs = {
+        { "timeout",
+          { { "frames", 300.0, 1.0, 1e9 } },
+          nullptr, nullptr },
+        { "homing",
+          { { "turn_rate_deg", 0.0, 0.0, 3600.0 },
+            { "target", 0.0, 0.0, 1.0 } },      // 0 = player, 1 = nearest enemy
+          nullptr, nullptr },
+        { "jitter",
+          { { "amplitude_deg", 0.0, 0.0, 180.0 },
+            { "interval_frames", 1.0, 1.0, 1e9 } },
+          nullptr, nullptr },
+    };
     return specs;
 }
 } // namespace
