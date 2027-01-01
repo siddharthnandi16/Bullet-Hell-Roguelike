@@ -1,0 +1,8 @@
+# Key bindings. One action per line.
+up=UP,W
+down=DOWN,S
+left=LEFT,A
+right=RIGHT,D
+fire=Z
+slow=LSHIFT
+bomb=X

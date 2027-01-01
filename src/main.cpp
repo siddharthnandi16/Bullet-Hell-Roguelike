@@ -1,7 +1,10 @@
 // main.cpp
 #include "raylib.h"
 #include "data/content_database.h"
+#include "data/json_loader.h"            // DataError
 #include "platform/input.h"
+#include "platform/controls.h"
+#include "platform/settings_menu.h"
 #include "platform/stage_select_input.h"
 #include "render/player_render.h"
 #include "render/layout.h"
@@ -9,17 +12,25 @@
 #include "render/enemy_render.h"
 #include "render/stage_select_render.h"
 #include "render/titlescreen_render.h"
+#include "render/settings_render.h"
 #include "gameplay/play_state.h"
 #include "render/shop_render.h"
 #include "render/draw_results.h"
 #include "render/continue_render.h"
 #include "render/pause.h"
+#include "platform/settings_menu.h"
+#include "platform/controls.h"
+#include "render/settings_render.h"
 
 #include <algorithm>
 #include <optional>
+#include <string>
+
+static const char* const kControlsPath = "src/platform/controls.txt";
 
 // Title: the menu. Run: a run is in progress, and step says which screen it is on.
-enum class Screen { Title, Run };
+// Settings: the controls menu, opened from the title.
+enum class Screen { Title, Run, Settings };
 
 // Moves the title cursor up (delta -1) or down (delta +1), wrapping at the ends.
 TitleButton MoveTitleSelection(TitleButton b, int delta) {
@@ -70,7 +81,7 @@ void DrawStageDialog(const Layout& l, Dialog dialog) {
              hintY, hintSize, { 200, 220, 255, 255 });
 }
 
-// Placeholder for the screens not drawn yet: results, shop, ending.
+// Placeholder for the screens not drawn yet: ending.
 void DrawPlaceholderScreen(int winW, int winH, const char* heading, const char* hint) {
     const int headingSize = 32;
     const int hintSize = 20;
@@ -89,7 +100,7 @@ int main() {
     InitWindow(858, 721, "Bullet-Hell Roguelike");
     SetWindowState(FLAG_WINDOW_RESIZABLE);
     // raylib closes the window on Escape by default. Escape is used by the stage select
-    // dialogs, so disable that and handle Escape on the title screen below.
+    // dialogs and the settings menu, so disable that and handle Escape ourselves.
     SetExitKey(KEY_NULL);
     SetTargetFPS(60);
 
@@ -97,8 +108,15 @@ int main() {
     TitleButton title_selected = TitleButton::Start;
     ContentDatabase db = load_content_database("Data");
 
+    // Loaded once. Gameplay and the settings menu both use this copy,
+    // and it is replaced only after a successful save.
+    Controls controls = load_controls(kControlsPath);
+
     // Created when a run starts, so each run begins from fresh state.
     std::optional<PlayState> play;
+
+    // Created when the settings menu opens, destroyed when it closes.
+    std::optional<SettingsState> settings;
 
     while (!WindowShouldClose()) {
         const float dt = std::min(GetFrameTime(), 0.05f);
@@ -118,51 +136,83 @@ int main() {
                 TitleButtonAt(winW, winH, GetMousePosition());
             if (hovered) title_selected = *hovered;
             const bool clicked = hovered && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
-    if (IsKeyPressed(KEY_ENTER) || clicked) {
-    if (title_selected == TitleButton::Start) {
-        play.emplace(db);
-    } else {
-        play.emplace(db, SelectMode::Practice);
-    }
-    screen = Screen::Run;
-        }
-        } else if (play) {
-            switch (play->step) {
-                case RunStep::Stage: 
-                {
-    if (play->dialog == Dialog::ConfirmContinue) {
-        continue_prompt_input(*play, IsKeyPressed(KEY_ENTER), IsKeyPressed(KEY_ESCAPE));
-    } else if (play->paused) {
-        if (IsKeyPressed(KEY_ESCAPE)) {
-            play->paused = false;
-        } else if (auto move = read_cursor_move();
-                   move && (*move == CursorMove::Up || *move == CursorMove::Down)) {
-            play->pause_option = play->pause_option == PauseOption::Resume
-                                     ? PauseOption::ReturnToTitle
-                                     : PauseOption::Resume;
-        } else if (IsKeyPressed(KEY_ENTER)) {
-            if (play->pause_option == PauseOption::ReturnToTitle) {
-                play->step = RunStep::Over;
+
+            if (IsKeyPressed(KEY_ENTER) || clicked) {
+                switch (title_selected) {
+                    case TitleButton::Start:
+                        play.emplace(db);
+                        screen = Screen::Run;
+                        break;
+                    case TitleButton::Practice:
+                        play.emplace(db, SelectMode::Practice);
+                        screen = Screen::Run;
+                        break;
+                    case TitleButton::Settings:
+                        settings = open_settings(controls);
+                        screen = Screen::Settings;
+                        break;
+                }
             }
-            play->paused = false;
-        }
-    } else if (IsKeyPressed(KEY_ESCAPE)) {
-        play->paused = true;
-        play->pause_option = PauseOption::Resume;
-    } else {
-        const Direction dir = read_direction();
+        } else if (screen == Screen::Settings && settings) {
+            // Drain the key queue every frame, so a key pressed before capture
+            // starts cannot be taken as the new binding later.
+            const int key = GetKeyPressed();
 
-        PlayerInput input;
-        input.dx = dir.dx;
-        input.dy = dir.dy;
-        input.moving_diagonally = dir.moving_diagonally;
-        input.slow_mode = dir.slow_mode;
-        input.fire_held = IsKeyDown(KEY_SPACE);
+            const SettingsResult r = settings_update(
+                *settings,
+                settings->capturing ? key : 0,
+                IsKeyPressed(KEY_UP),
+                IsKeyPressed(KEY_DOWN),
+                IsKeyPressed(KEY_ENTER),
+                IsKeyPressed(KEY_ESCAPE));
 
-        update_stage(*play, input, dt);
-    }
-    break;
-}
+            if (r == SettingsResult::Close) {
+                try {
+                    save_controls(settings->working, kControlsPath);
+                    controls = settings->working;   // gameplay now uses the new bindings
+                    settings.reset();
+                    screen = Screen::Title;
+                } catch (const DataError& e) {
+                    // Stay in the menu so the player can retry. Nothing has changed yet.
+                    settings->message = std::string("Could not save: ") + e.what();
+                }
+            }
+        } else if (screen == Screen::Run && play) {
+            switch (play->step) {
+                case RunStep::Stage:
+                {
+                    if (play->dialog == Dialog::ConfirmContinue) {
+                        continue_prompt_input(*play, IsKeyPressed(KEY_ENTER), IsKeyPressed(KEY_ESCAPE));
+                    } else if (play->paused) {
+                        if (IsKeyPressed(KEY_ESCAPE)) {
+                            play->paused = false;
+                        } else if (auto move = read_cursor_move();
+                                   move && (*move == CursorMove::Up || *move == CursorMove::Down)) {
+                            play->pause_option = play->pause_option == PauseOption::Resume
+                                                     ? PauseOption::ReturnToTitle
+                                                     : PauseOption::Resume;
+                        } else if (IsKeyPressed(KEY_ENTER)) {
+                            if (play->pause_option == PauseOption::ReturnToTitle) {
+                                play->step = RunStep::Over;
+                            }
+                            play->paused = false;
+                        }
+                    } else if (IsKeyPressed(KEY_ESCAPE)) {
+                        play->paused = true;
+                        play->pause_option = PauseOption::Resume;
+                    } else {
+                        PlayerInput input;
+                        const Direction dir = read_direction(controls);
+                        input.dx = dir.dx;
+                        input.dy = dir.dy;
+                        input.moving_diagonally = dir.moving_diagonally;
+                        input.slow_mode = dir.slow_mode;
+                        input.fire_held = controls.down(Action::Fire);
+
+                        update_stage(*play, input, dt);
+                    }
+                    break;
+                }
                 case RunStep::StageSelect:
                     stage_select_input(*play,
                                        read_cursor_move(),
@@ -170,13 +220,13 @@ int main() {
                                        IsKeyPressed(KEY_ESCAPE));
                     break;
                 case RunStep::Results:
-                 if (IsKeyPressed(KEY_ENTER)) {
+                    if (IsKeyPressed(KEY_ENTER)) {
                         confirm(*play);
                     }
                     break;
                 case RunStep::Shop:
-                update_shop(*play, read_shop_keys());
-                break;
+                    update_shop(*play, read_shop_keys());
+                    break;
                 case RunStep::Ending:
                     if (IsKeyPressed(KEY_ENTER)) {
                         confirm(*play);
@@ -193,7 +243,9 @@ int main() {
         ClearBackground(BLACK);
         if (screen == Screen::Title) {
             DrawTitle(winW, winH, title_selected);
-        } else if (play) {
+        } else if (screen == Screen::Settings && settings) {
+            draw_settings(*settings, winW, winH);
+        } else if (screen == Screen::Run && play) {
             switch (play->step) {
                 case RunStep::Stage:
                     DrawPlayfieldFrame(layout);
@@ -206,11 +258,11 @@ int main() {
                         draw_enemies(pool, layout);
                     }
                     if (play->dialog == Dialog::ConfirmContinue) {
-                 draw_continue_prompt(layout);
+                        draw_continue_prompt(layout);
                     }
                     if (play->paused) {
-    draw_pause_menu(layout, play->pause_option);
-}
+                        draw_pause_menu(layout, play->pause_option);
+                    }
                     break;
                 case RunStep::StageSelect:
                     DrawHudFrame(layout);
@@ -221,13 +273,13 @@ int main() {
                     DrawStageDialog(layout, play->dialog);
                     break;
                 case RunStep::Results:
-                 results_render::draw_results(play->run.ledger(), play->player,
-                                                     play->player.get_lives_lost_total(), winW, winH);
+                    results_render::draw_results(play->run.ledger(), play->player,
+                                                 play->player.get_lives_lost_total(), winW, winH);
                     break;
                 case RunStep::Shop:
                     if (play->shop) {
-        draw_shop(*play->shop, play->run, play->shop_screen, layout, db.palette);
-    }
+                        draw_shop(*play->shop, play->run, play->shop_screen, layout, db.palette);
+                    }
                     break;
                 case RunStep::Ending:
                     DrawPlaceholderScreen(winW, winH, EndingHeading(*play),

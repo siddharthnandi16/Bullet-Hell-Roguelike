@@ -21,7 +21,7 @@ void apply_spawn_tags(RectBullet& b, const BulletTypeDef& type, BulletWorld& wor
 }
 
 // Runs once per tracker update, before the bullet moves. Same status as above.
-void apply_update_tags(RectBullet& b, const BulletTypeDef& type, const BulletWorld& world) {
+void apply_update_tags(RectBullet& b, const BulletTypeDef& type, BulletWorld& world) {
     (void)b;
     (void)type;
     (void)world;
@@ -91,7 +91,7 @@ bool BulletTracker::off_screen(const RectBullet& b) const {
            b.y < -m || b.y > play_h_ + m;
 }
 
-void BulletTracker::update(double dt, const BulletWorld& world) {
+void BulletTracker::update(double dt, BulletWorld& world) {
     for (std::size_t i = 0; i < bullets_.size();) {
         RectBullet& b = bullets_[i];
         ++b.age_frames;

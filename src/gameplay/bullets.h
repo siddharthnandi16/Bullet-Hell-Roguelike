@@ -1,7 +1,6 @@
 #pragma once
 #include "data/content_database.h"
 #include "util/rng.h"
-#include "bullet_tags.h"
 #include <cstddef>
 #include <vector>
 
@@ -64,7 +63,7 @@ public:
     bool add(const RectBullet& b);   // returns false and counts the failure at the cap
 
     // Ages each bullet, runs its update tags, moves it, and removes those off screen.
-    void update(double dt, const BulletWorld& world);
+    void update(double dt, BulletWorld& world);
 
     const std::vector<RectBullet>& bullets() const { return bullets_; }
     std::size_t size() const { return bullets_.size(); }
