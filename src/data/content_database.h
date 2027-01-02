@@ -2,6 +2,7 @@
 #include "content/stage_def.h"
 #include "content/wave_pool.h"
 #include "boss_loader.h"
+#include "bullet_rules.h"
 #include <optional>
 #include <cstdint>
 #include <map>
@@ -90,7 +91,7 @@ struct BulletTypeDef {
     std::vector<std::string> children;        // names, as written in JSON
     std::vector<const BulletTypeDef*> child_types;  // resolved from children after all types load
     int max_generation = 4;                   // a bullet at this generation spawns no children
-    std::string script_json;                  // parsed later by the behavior loader
+    std::vector<BulletRule> rules;            // compiled from "script"; empty if none
     std::string color;
     std::string shape;
 };

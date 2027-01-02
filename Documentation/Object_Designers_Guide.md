@@ -108,15 +108,152 @@ A bullet type is the look and basic behaviour of one kind of bullet. Weapons and
 | `shape` | How the bullet looks. See the list below. |
 | `base_speed` | How fast a weapon's bullet travels. Must be above 0. Pattern bullets use the speed written in the pattern instead. |
 | `damage` | How much harm the bullet does on hit. 0 or more. |
-| `tags` | Special behaviour names. Not active yet. Leave empty. |
-| `children` | Other bullet types this one can create. Each must exist. Not active yet. Leave empty. |
-| `script` | Behaviour rules for the bullet. Not active yet. Leave as shown. |
+| `tags` | Always-on behaviours such as timeout, homing, and jitter. See section 5.1. Leave as `[]` if none. |
+| `children` | Other bullet types this one can create. Each must exist. Used by `spawn_bullets` in scripts. See section 5.2. |
+| `script` | Timed or conditional actions for the bullet, such as splitting or despawning. See section 5.2. Leave as `{ "rules": [] }` if none. |
 
 **Shapes you can use:** `rect`, `circle`, `ring`, `triangle`, `hexagon`, `ellipse`, `line`.
 
 Note: the names `ring` and `line` are also used for bullet patterns. Here they describe how a single bullet looks. In patterns they describe a whole arrangement of bullets.
 
 Shapes that point in a direction (`rect`, `triangle`, `hexagon`, `line`) turn to face their direction of travel. Circles, rings, and ellipses do not turn.
+
+### 5.1 Tags
+
+A tag is a named behaviour that stays active for the whole life of the bullet. Use a tag when the bullet should always do something: expire after a while, steer toward a target, or wobble. Tags are combined in the `tags` list, and they run in the order you write them.
+
+Each tag is an object. Its `name` picks the behaviour, and every other key is a number that sets one of its settings:
+
+```json
+"tags": [
+  { "name": "timeout", "frames": 240 },
+  { "name": "homing", "turn_rate_deg": 180 }
+]
+```
+
+Leave out a setting and its default is used. Give a setting a value outside its range, or a name the tag doesn't have, and the game refuses to load the file.
+
+**The tags available now:**
+
+| Tag | Setting | Default | Range | What it does |
+|---|---|---|---|---|
+| `timeout` | `frames` | 300 | 1 or more | Removes the bullet once it is `frames` frames old. |
+| `homing` | `turn_rate_deg` | 0 | 0 to 3600 | Turns the bullet toward a target by at most this many degrees per second. |
+| `jitter` | `amplitude_deg` | 0 | 0 to 180 | Every `interval_frames` frames, picks a new random heading change of up to this many degrees either way. |
+| `jitter` | `interval_frames` | 1 | 1 or more | How often the jitter picks a new change, in frames. |
+
+**`timeout`** is the usual way to stop a bullet from staying on screen forever. A bullet with `frames: 300` is removed after 300 frames, about 5 seconds.
+
+**`homing`** works differently depending on who fired the bullet:
+
+- A **player** bullet turns toward the nearest enemy. The target is picked again every frame, so the bullet can switch targets as enemies move.
+- An **enemy** bullet turns toward the player.
+- If a player bullet has no enemy to aim at, it keeps its current heading.
+
+A higher `turn_rate_deg` makes the bullet follow its target more closely. A low value makes it curve slowly.
+
+**`jitter`** makes a bullet wobble. Its heading is changed by a random amount each time the interval comes round. The change is added to whatever the bullet is already doing, so jitter and homing can be used together. Set `amplitude_deg` to 0 to turn the jitter off.
+
+**Example: a wobbling shot that expires:**
+
+```json
+{
+  "id": "jitter_wisp",
+  "width": 4,
+  "height": 4,
+  "base_speed": 90,
+  "damage": 1,
+  "color": "acid_green",
+  "shape": "circle",
+  "tags": [
+    { "name": "timeout", "frames": 300 },
+    { "name": "jitter", "amplitude_deg": 25, "interval_frames": 12 }
+  ],
+  "children": [],
+  "script": { "rules": [] }
+}
+```
+
+### 5.2 Scripts
+
+A script is a list of rules. Each rule waits for a condition, then runs a list of actions. Use a script when something should happen at a particular moment in the bullet's life, such as splitting into other bullets after a set time, or slowing down and turning. Tags are always on. Scripts happen at set times or when a condition is met.
+
+```json
+"script": {
+  "rules": [
+    {
+      "when": { "condition": "lifetime", "frames": 90 },
+      "mode": "once",
+      "actions": [
+        { "action": "spawn_bullets", "child": "homing_seeker", "count": 4, "spread_deg": 360 },
+        { "action": "despawn" }
+      ]
+    }
+  ]
+}
+```
+
+**Rules.** Rules are checked in the order they are written, every frame. Each rule has three parts:
+
+- `when`: the condition that must hold.
+- `mode`: how often the rule may run.
+- `actions`: what to do, in order. There must be at least one.
+
+**Conditions.** All times are in frames, counted from when the bullet was created.
+
+| Condition | Holds when | Fields |
+|---|---|---|
+| `lifetime` | The bullet's age is `frames` or more | `frames` (1 or more) |
+| `every` | The bullet's age is a multiple of `frames`, and not zero | `frames` (1 or more) |
+
+**Modes.**
+
+| Mode | Meaning |
+|---|---|
+| `once` | The rule runs the first time its condition holds, and never again for this bullet. |
+| `repeat` | The rule runs every frame its condition holds. Only allowed with `every`. |
+
+A `lifetime` rule must use `once`, because the age keeps going up and the condition would hold forever.
+
+**Actions.**
+
+| Action | Fields | What it does |
+|---|---|---|
+| `set_speed` | `speed` (0 or more, units per second) | Sets the bullet's speed and keeps its direction. |
+| `set_direction` | `angle_deg` (0 = right, 90 = down) | Sets the bullet's direction and keeps its speed. |
+| `spawn_bullets` | `child` (required), `count` (default 1), `spread_deg` (default 0, 0 to 360) | Creates `count` bullets of the child type, spread across `spread_deg` and centred on the bullet's direction. At 360 they form an even ring. |
+| `despawn` | none | Removes the bullet. Any actions and rules after it don't run. |
+
+**Child bullets.** The `child` in `spawn_bullets` must be listed in the bullet's `children`. A child uses its own `base_speed` and its own tags and script. Each generation of children is one deeper than its parent. Once a bullet reaches the generation limit, which is 4 by default, it creates no more children. So a chain of splits always ends.
+
+**Limits.** A bullet type can have up to 32 rules. Any action that is not in the table is refused when the file loads.
+
+**Example: a bullet that turns, then splits into a ring:**
+
+```json
+"script": {
+  "rules": [
+    {
+      "when": { "condition": "lifetime", "frames": 60 },
+      "mode": "once",
+      "actions": [
+        { "action": "set_direction", "angle_deg": 90 },
+        { "action": "set_speed", "speed": 40 }
+      ]
+    },
+    {
+      "when": { "condition": "lifetime", "frames": 180 },
+      "mode": "once",
+      "actions": [
+        { "action": "spawn_bullets", "child": "basic_pellet", "count": 8, "spread_deg": 360 },
+        { "action": "despawn" }
+      ]
+    }
+  ]
+}
+```
+
+In this example, the bullet moves at its starting speed for one second, turns to point down and slows to 40 units per second, then splits into eight pellets after three seconds.
 
 ---
 
@@ -194,11 +331,11 @@ A ship is what the player flies. It has a size, a speed, its starting bombs, and
 
 ---
 
-8. Enemies
+## 8. Enemies
 
-An enemy is something that attacks the player. Enemies are defined in enemies.json.
+An enemy is something that attacks the player. Enemies are defined in `enemies.json`.
 
-json
+```json
 {
   "id": "spitter",
   "width": 30,
@@ -212,29 +349,36 @@ json
   "required_to_clear": true,
   "tags": []
 }
+```
 
-8.1 Size
-width and height are the enemy's size in logic units. The playfield is 384 by 448 units.
-Most enemies should be around 30 by 30 units. Make an enemy larger or smaller to suit its role.
-8.2 Looks: the glyph
+### 8.1 Size
+
+`width` and `height` are the enemy's size in logic units. The playfield is 384 by 448 units. Most enemies should be around 30 by 30 units. Make an enemy larger or smaller to suit its role.
+
+### 8.2 Looks: the glyph
 
 The glyph is the enemy's picture, made from keyboard characters.
 
-It is a list of strings, one per row. A single-letter glyph such as ["s"] is valid.
-The picture is stretched to fill the enemy's box, so it does not need to match width and height in character count.
-Use only standard keyboard characters: letters, numbers, and symbols. Accented letters and emoji are not allowed.
-A space is see-through.
-In the file, a backslash is written as two backslashes (\\).
-8.3 Stats
-Field	What it means
-width, height	The enemy's size in logic units.
-max_health	Hit points. Must be above 0. Each bullet takes away its damage.
-weapons	The weapons this enemy can fire. Each must exist in the weapon file. Use an empty list if the enemy fires only through patterns.
-color	A colour name from the colour file.
-contact_damage	Harm dealt to the player when they touch the enemy. Not applied yet.
-bomb_immune	true means bombs cannot harm this enemy. Bombs are not built yet.
-required_to_clear	true means the wave cannot end until this enemy is destroyed.
-tags	Special behaviour names. Not checked yet. Leave empty.
+- It is a list of strings, one per row. A single-letter glyph such as `["s"]` is valid.
+- The picture is stretched to fill the enemy's box, so it does not need to match `width` and `height` in character count.
+- Use only standard keyboard characters: letters, numbers, and symbols. Accented letters and emoji are not allowed.
+- A space is see-through.
+- In the file, a backslash is written as two backslashes (`\\`).
+
+### 8.3 Stats
+
+| Field | What it means |
+|---|---|
+| `width`, `height` | The enemy's size in logic units. |
+| `max_health` | Hit points. Must be above 0. Each bullet takes away its damage. |
+| `weapons` | The weapons this enemy can fire. Each must exist in the weapon file. Use an empty list if the enemy fires only through patterns. |
+| `color` | A colour name from the colour file. |
+| `contact_damage` | Harm dealt to the player when they touch the enemy. Not applied yet. |
+| `bomb_immune` | `true` means bombs cannot harm this enemy. Bombs are not built yet. |
+| `required_to_clear` | `true` means the wave cannot end until this enemy is destroyed. |
+| `tags` | Special behaviour names. Not checked yet. Leave empty. |
+
+---
 
 ## 9. Upgrades (shop items)
 
@@ -319,7 +463,10 @@ Example of a weapon grant:
 | Upgrade prices | Stored, but not charged yet. Currency is not built. |
 | Bomb type, bomb immunity, starting bombs | Stored, but bombs are not built yet |
 | Enemy contact damage | Stored, but not applied yet |
-| Special rules on ships, `tags`, bullet `children` and `script` | Stored, not active yet |
+| Bullet tags: `timeout`, `homing`, `jitter` | Working |
+| Bullet scripts: `lifetime` and `every` conditions; `set_speed`, `set_direction`, `spawn_bullets`, `despawn` actions | Working |
+| Bullet `children` (used by `spawn_bullets`) | Working |
+| Special rules on ships | Stored, not active yet |
 | Endings text (`endings.json`) | Loaded, but the ending screen shows fixed headings for now |
 | Bosses, cutscenes, and the map file | Covered in other guides. Bosses are in progress. Cutscenes and the map are not loaded yet. |
 
@@ -337,6 +484,10 @@ Example of a weapon grant:
 - [ ] The `shape` is one of the seven allowed shapes.
 - [ ] `base_speed` is above 0.
 - [ ] Every child listed exists.
+- [ ] Every tag's `name` is one of the tags in section 5.1, and its settings are in range.
+- [ ] Every `spawn_bullets` action names a child that is in `children`.
+- [ ] Every `lifetime` rule uses mode `once`.
+- [ ] The bullet has no more than 32 rules.
 
 **Weapons**
 - [ ] The `bullet_type` exists.

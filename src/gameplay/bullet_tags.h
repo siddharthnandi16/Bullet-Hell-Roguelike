@@ -4,6 +4,9 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <cmath>
+#include <limits>
 
 struct RectBullet;
 struct BulletWorld;

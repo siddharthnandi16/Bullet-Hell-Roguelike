@@ -1,7 +1,8 @@
 #include "data/content_database.h"
 #include "data/json_loader.h"
 #include "gameplay/patterns.h"
-
+#include "gameplay/bullet_script.h"
+#include "gameplay/bullet_tags.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -119,10 +120,6 @@ std::map<std::string, Rgba> parse_palette(const JsonNode& n) {
     return out;
 }
 
-const std::set<std::string>& known_bullet_tags() {
-    static const std::set<std::string> tags;   // empty until tag behaviours are implemented
-    return tags;
-}
 
 std::vector<BulletTag> parse_bullet_tags(const JsonNode& n) {
     std::vector<BulletTag> out;
@@ -130,12 +127,15 @@ std::vector<BulletTag> parse_bullet_tags(const JsonNode& n) {
     for (const JsonNode& t : n.get_array("tags")) {
         BulletTag tag;
         tag.name = t.get_string("name");
-        ensure(known_bullet_tags().count(tag.name) > 0, t,
-               "unknown bullet tag '" + tag.name + "'");
+        const BulletTagSpec* spec = find_bullet_tag(tag.name);
+        ensure(spec != nullptr, t, "unknown bullet tag '" + tag.name + "'");
+
+        std::map<std::string, double> given;
         for (const auto& [key, value] : t.members()) {
             if (key == "name") continue;
-            tag.params[key] = value.as_number();
+            given[key] = value.as_number();
         }
+        tag.params = resolve_bullet_tag_params(*spec, given, t.where());
         out.push_back(std::move(tag));
     }
     return out;
@@ -158,7 +158,8 @@ BulletTypeDef parse_bullet_type(const JsonNode& n, const ContentDatabase& db) {
     b.shape = n.get_string("shape");
     b.tags = parse_bullet_tags(n);
     b.children = optional_strings(n, "children");
-    b.script_json = n.get_raw("script");
+    // Children must already be set: action child names are checked against them here.
+    if (n.has("script")) b.rules = parse_bullet_script(n.child("script"), b.children);
     return b;
 }
 

@@ -15,6 +15,8 @@ struct RectBullet {
     int age_frames = 0;             // frames since spawn; incremented once per tracker update
     double registers[2] = {0, 0};   // per-bullet values for scripts and tags, e.g. a random angle chosen at spawn
     int generation = 0;             // 0 = fired by a weapon or pattern; a child is its parent + 1
+    bool despawn_requested = false;
+    std::uint32_t fired_mask = 0;   // one bit per once-rule; see bullet_script.h
 };
 
 // Circular hitbox for enemies and bosses.
@@ -43,6 +45,8 @@ struct BulletWorld {
     double player_x = 0.0, player_y = 0.0;
     const std::vector<Point>* enemies = nullptr;  // null for enemy bullets; set for player bullets
     Rng* rng = nullptr;                           // the run's Rng
+    std::vector<RectBullet>* pending_spawns = nullptr;  // the owning tracker's child queue
+    double dt = 0.0; 
 };
 
 // Sets the velocity and keeps angle_deg in step with it. Use this for every velocity change.
@@ -75,17 +79,27 @@ public:
     // dt is the same frame time passed to update(). Bullets must already be updated.
     std::vector<BulletHit> collide_swept(const std::vector<SweptCircle>& targets,
                                          double dt, double forgiveness);
-
+    // The child queue. play_state passes it to make_world for creation-time spawns.
+    std::vector<RectBullet>& pending_spawns() { return pending_; }
     // Removes every bullet. failed_spawns() is kept, so the count covers the whole run.
-    void clear() { bullets_.clear(); }
+       void clear() { bullets_.clear(); pending_.clear(); }
+
 
 private:
     void remove_at(std::size_t i);   // swap-with-last removal
     bool off_screen(const RectBullet& b) const;
-
+    void drain_pending();  
+    
     std::vector<RectBullet> bullets_;
     std::size_t cap_;
     double play_w_;
     double play_h_;
     std::size_t failed_spawns_ = 0;
+       std::vector<RectBullet> pending_;
 };
+
+// Queues a child of parent's type. Position is copied from the parent. Returns false
+// if the parent is already at its type's max_generation. Throws std::logic_error if
+// child_type is not listed in the parent type's children, or if world has no queue.
+bool spawn_child(const RectBullet& parent, const BulletTypeDef& child_type,
+                 double vx, double vy, BulletWorld& world);

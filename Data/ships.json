@@ -7,7 +7,7 @@
       "speed": 120,
       "starting_bombs": 3,
       "bomb_type": "screen_clear",
-      "starting_weapon": "basic_blaster",
+      "starting_weapon": "seeker_burst_launcher",
       "special_rules": "fast_dodge"
     },
     {

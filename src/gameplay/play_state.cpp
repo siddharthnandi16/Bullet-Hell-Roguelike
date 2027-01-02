@@ -84,12 +84,14 @@ void collect_enemy_points(const EnemyPool& enemies, std::vector<Point>& out) {
 }
 
 // The world a bullet update sees this frame. Enemy bullets pass nullptr for enemy_points.
-BulletWorld make_world(PlayState& s, const std::vector<Point>* enemy_points) {
+BulletWorld make_world(PlayState& s, const std::vector<Point>* enemy_points,
+                       BulletTracker& tracker) {
     BulletWorld w;
     w.player_x = s.player.x();
     w.player_y = s.player.y();
     w.enemies = enemy_points;
     w.rng = &s.rng;
+    w.pending_spawns = &tracker.pending_spawns();
     return w;
 }
 //Forward declaration of chain_column, a helper used by start_stage
@@ -279,10 +281,10 @@ void update_boss(PlayState& s, double dt) {
 
     std::vector<Point> enemy_points;
     collect_enemy_points(pool, enemy_points);
-    BulletWorld enemy_world = make_world(s, nullptr);
+    BulletWorld enemy_world  = make_world(s, nullptr, s.enemy_tracker);
     spawn_enemy_bullets(shots, s.db, s.enemy_tracker, enemy_world);
 
-    BulletWorld player_world = make_world(s, &enemy_points);
+    BulletWorld player_world = make_world(s, &enemy_points, s.player_tracker);
 s.player_tracker.update(dt, player_world);
     s.enemy_tracker.update(dt, enemy_world);
 
@@ -515,7 +517,7 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
     } else if (!s.stage->wave_ended()) {
         collect_enemy_points(s.stage->enemies(), enemy_points);
     }
-    BulletWorld player_world = make_world(s, &enemy_points);
+    BulletWorld player_world = make_world(s, &enemy_points, s.player_tracker);
     s.player.update_shooting(input.fire_held, player_world);
 
     if (s.boss) {
@@ -557,7 +559,7 @@ void update_stage(PlayState& s, const PlayerInput& input, double dt) {
     }
 
     // Shots become enemy bullets, then all bullets move.
-    BulletWorld enemy_world = make_world(s, nullptr);
+    BulletWorld enemy_world = make_world(s, nullptr, s.enemy_tracker);
     spawn_enemy_bullets(s.stage->shots(), s.db, s.enemy_tracker, enemy_world);
     s.player_tracker.update(dt, player_world);
     s.enemy_tracker.update(dt, enemy_world);

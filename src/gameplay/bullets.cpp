@@ -1,6 +1,9 @@
 #include "gameplay/bullets.h"
+#include "bullet_tags.h"
 #include "data/content_database.h"
+#include "bullet_script.h"
 #include <algorithm>
+#include <stdexcept>
 #include <cmath>
 
 namespace {
@@ -22,9 +25,12 @@ void apply_spawn_tags(RectBullet& b, const BulletTypeDef& type, BulletWorld& wor
 
 // Runs once per tracker update, before the bullet moves. Same status as above.
 void apply_update_tags(RectBullet& b, const BulletTypeDef& type, BulletWorld& world) {
-    (void)b;
-    (void)type;
-    (void)world;
+    for (const BulletTag& tag : type.tags) {
+        const BulletTagSpec* spec = find_bullet_tag(tag.name);
+        if (spec != nullptr && spec->on_update != nullptr) {
+            spec->on_update(b, tag, world);
+        }
+    }
 }
 } // namespace
 
@@ -91,19 +97,65 @@ bool BulletTracker::off_screen(const RectBullet& b) const {
            b.y < -m || b.y > play_h_ + m;
 }
 
+void BulletTracker::drain_pending() {
+    // Children start being updated on the next frame, not this one.
+    for (const RectBullet& c : pending_) {
+        add(c);   // enforces the cap and counts failures
+    }
+    pending_.clear();
+}
+
+bool spawn_child(const RectBullet& parent, const BulletTypeDef& child_type,
+                 double vx, double vy, BulletWorld& world) {
+    const BulletTypeDef& parent_type = *parent.bullet_type;
+
+    if (parent.generation >= parent_type.max_generation) {
+        return false;
+    }
+    if (world.pending_spawns == nullptr) {
+        throw std::logic_error("spawn_child: world has no pending queue");
+    }
+
+    const auto& allowed = parent_type.child_types;
+    if (std::find(allowed.begin(), allowed.end(), &child_type) == allowed.end()) {
+        throw std::logic_error("spawn_child: '" + child_type.id +
+                               "' is not a child of '" + parent_type.id + "'");
+    }
+
+    // Assign first, then push, so a spawn tag that itself queues a child can't
+    // interleave with this push.
+    RectBullet child = make_bullet(child_type, parent.x, parent.y, vx, vy,
+                                   world, parent.generation + 1);
+    world.pending_spawns->push_back(child);
+    return true;
+}
+
 void BulletTracker::update(double dt, BulletWorld& world) {
+    // Hooks in this update always queue into this tracker, whatever world the caller passed.
+    world.dt = dt;
+    world.pending_spawns = &pending_;
+
     for (std::size_t i = 0; i < bullets_.size();) {
         RectBullet& b = bullets_[i];
         ++b.age_frames;
         apply_update_tags(b, *b.bullet_type, world);
+        run_bullet_rules(b, *b.bullet_type, world);
+        if (b.despawn_requested) {
+            remove_at(i);
+            continue;
+        }
+
         b.x += b.vx * dt;
         b.y += b.vy * dt;
+
         if (off_screen(b)) {
-            remove_at(i);   // the bullet swapped in is unchecked, so don't advance i
+            remove_at(i);
         } else {
             ++i;
         }
     }
+
+    drain_pending();
 }
 
 void BulletTracker::remove_at(std::size_t i) {
