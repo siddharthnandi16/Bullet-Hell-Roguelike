@@ -3,6 +3,6 @@ up=UP,W
 down=DOWN,S
 left=LEFT,A
 right=RIGHT,D
-fire=Z
+fire=SPACE
 slow=LSHIFT
 bomb=X

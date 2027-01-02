@@ -243,22 +243,21 @@ void abandon_stage(PlayState& s) {
 }
 // Runs after any hit that may have taken the last life.
 // Returns true if this frame must stop here.
+// Practice offers the same continue prompt as a run. Run mode keeps its policy in on_zero_lives.
 bool handle_zero_lives(PlayState& s) {
     if (s.player.get_current_lives() > 0) {
         return false;
     }
-    switch (on_zero_lives(s.mode)) {
-        case ZeroLivesAction::OfferContinue:
-            s.dialog = Dialog::ConfirmContinue;
-            return true;
-        case ZeroLivesAction::ReturnToStageSelect:
-            // Practice has no continue. Restore lives so the next stage starts full.
-            abandon_stage(s);
-            s.player.set_lives(s.db.tuning.max_lives);
-            open_stage_select(s);
-            return true;
+    if (s.mode == SelectMode::Practice ||
+        on_zero_lives(s.mode) == ZeroLivesAction::OfferContinue) {
+        s.dialog = Dialog::ConfirmContinue;
+        return true;
     }
-    return false;
+    // No continue offered: drop the stage and restore lives so the next stage starts full.
+    abandon_stage(s);
+    s.player.set_lives(s.db.tuning.max_lives);
+    open_stage_select(s);
+    return true;
 }
 
 void begin_boss(PlayState& s) {
@@ -477,14 +476,27 @@ void continue_prompt_input(PlayState& s, bool enter, bool escape) {
     }
 
     if (enter) {
-        // Resume in place: lives back to max, screen cleared once, run marked as continued.
-        const int lives = apply_continue(s.run.continues(), s.db.tuning.max_lives,
-                                         s.player_tracker, s.enemy_tracker, s.patterns);
-        s.player.set_lives(lives);
+        if (s.mode == SelectMode::Practice) {
+            // Practice continues are free. No run continue is spent, so endings and the lock are unaffected.
+            s.player.set_lives(s.db.tuning.max_lives);
+            clear_bullets(s);
+        } else {
+            // Resume in place: lives back to max, screen cleared once, run marked as continued.
+            const int lives = apply_continue(s.run.continues(), s.db.tuning.max_lives,
+                                             s.player_tracker, s.enemy_tracker, s.patterns);
+            s.player.set_lives(lives);
+        }
         s.dialog = Dialog::None;
     } else if (escape) {
         s.dialog = Dialog::None;
-        s.step = RunStep::Over;   // main returns to the title and discards the run
+        if (s.mode == SelectMode::Practice) {
+            // Declining in Practice returns to stage select with full lives.
+            abandon_stage(s);
+            s.player.set_lives(s.db.tuning.max_lives);
+            open_stage_select(s);
+        } else {
+            s.step = RunStep::Over;   // main returns to the title and discards the run
+        }
     }
 }
 
